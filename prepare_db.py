@@ -16,7 +16,18 @@ SHORT = {1: "Rand", 2: "Commons", 3: "Kissam", 11: "EBI", 20: "Rothschild", 21: 
          19: "Zeppos", 4: "The Pub", 22: "West End Bagel", 17: "Local Java"}
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOCS = os.path.join(HERE, "docs")
+
+
 def get(url):
+    # The same files GitHub Pages serves are committed in this repo's docs/ folder by the scrape Action, so read
+    # them straight from the checkout when they're there (cloud sandboxes may not reach github.io); else download.
+    rel = url.split("/vandy-menus/", 1)[-1]
+    local = os.path.join(DOCS, *rel.split("/"))
+    if os.path.isfile(local):
+        with open(local, encoding="utf-8-sig") as f:
+            return json.load(f)
     req = urllib.request.Request(url, headers={"User-Agent": "plate-log-menu-loader"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read().decode("utf-8-sig"))
