@@ -1805,6 +1805,8 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
 .macros .p .mtop{justify-content:flex-start;gap:0}
 .macros .p .mtop .pace{font-size:.66rem;letter-spacing:.08em}
 .macros .p .mtop .pace:not(:empty)::before{content:"·";margin:0 7px;color:var(--faint)}
+/* no pace word on screen: the ring, bar and label colour plus the tick already say it (still read out to screen readers) */
+.macros .p .mtop .pace{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 
 <div class="bg" aria-hidden="true"></div>
