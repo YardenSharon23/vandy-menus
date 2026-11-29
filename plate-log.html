@@ -1583,7 +1583,10 @@ header.appbar .iconbtn svg{width:18px;height:18px}
 .ff .qempty b{color:var(--ink);font-weight:600}
 .ff .qempty .ffalt{display:inline-block;margin-top:12px;border:0;border-radius:99px;padding:9px 16px;background:var(--soft);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);color:var(--blue-2);font-size:.84rem;font-weight:600}
 .ff .qempty .ffalt:active{opacity:.7}
-.ff .ffsrc{font-size:.68rem;color:var(--faint);text-align:center;margin:-8px 0 -6px}
+.ff .ffsrc{font-size:.7rem;color:var(--faint);text-align:center;margin:10px 0 0}
+/* one fixed, full-height sheet: the results scroll inside it, so the sheet never grows or shrinks as you type */
+.scrim .sheet.ff{height:calc(100% - 40px);overflow:hidden}
+.ff .qlist{flex:1;min-height:0!important;max-height:none!important}
 .ff .ffmore{padding:14px 2px 6px;border-top:1px solid var(--line);text-align:center;font-size:.8rem;color:var(--muted)}
 .ff .ffmore button{border:0;background:none;padding:4px 2px;color:var(--blue-2);font:inherit;font-weight:600}
 #ffList.mswap{animation:mswap .3s var(--spring) both}
@@ -2117,7 +2120,7 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
     <h2 id="ffTitle">Find your food</h2>
     <div class="esearch">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
-      <input id="ffQ" type="search" placeholder="Egg, Big Mac, Greek yogurt…" aria-label="Search foods" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <input id="ffQ" type="search" placeholder="Chick-fil-A, Chobani, oatmeal…" aria-label="Search foods" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
       <button type="button" class="eclear" id="ffClear" aria-label="Clear search" hidden>✕</button>
     </div>
     <div class="qlist" id="ffList" aria-live="polite"></div>
@@ -3931,6 +3934,8 @@ function findBrand(toks){
       let b=BR.key.get(span),how=3;
       // a brand's first word ("premier"), but never an everyday food word ("rice", "turkey")
       if(!b&&len===1&&span.length>=4&&!(FF.data&&FF.data.vocab.has(span))){const a=BR.first.get(span);if(a){b=a[0];how=1}}
+      // a tiny brand that shares the word loses to the big one ("panera" means Panera Bread, not a 3-item "Panera")
+      else if(b&&len===1){const a=BR.first.get(span);if(a&&a[0].count>b.count*4)b=a[0]}
       if(!b&&span.length>=6){const cap=span.length>=12?2:1;let bd=cap+1;                   // light typos ("chobanni")
         for(const c of BR.p2.get(span.slice(0,2))||[]){if(Math.abs(c.key.length-span.length)>cap)continue;const d=ffDist(span,c.key,cap);
           if(d<bd||(d===bd&&b&&c.count>b.count)){bd=d;b=c}}
@@ -3967,7 +3972,7 @@ function ffItem(f){
 function renderFind(){
   const q=$('#ffQ').value.trim(),L=$('#ffList');$('#ffClear').hidden=!q;
   if(!FF.data){L.innerHTML=`<div class="qempty">${FF.err?'Couldn’t load the food list. Check your connection and try again.':'Loading foods…'}</div>`;return}
-  if(!q){FF.rows=[];L.innerHTML='';return}
+  if(!q){FF.rows=[];L.innerHTML='<p class="ffsrc">Nutrition from USDA FoodData Central and MenuStat</p>';return}
   FF.rows=searchFoods(q);
   const toks=ffWords(q),hit=findBrand(toks);   // brand files use the words as typed
   if(hit){const p=loadBrandFile(hit.b.file);let data=null;p.then(d=>{data=d}).catch(()=>{});
