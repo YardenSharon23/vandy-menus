@@ -3879,7 +3879,9 @@ function searchFoods(q){
     const ids=pool||[...new Set(per.flatMap(m=>[...m.keys()]))];
     for(const i of ids){let hit=0,sum=0;for(const m of per){const v=m.get(i);if(v){hit++;sum+=v}}
       if(hit>=(pool?Math.min(1,toks.length):need))cand.set(i,sum/Math.max(1,toks.length)+hit*.15)}
-    if(pool&&!cand.size)for(const i of pool)cand.set(i,.2)}
+    // nothing from that chain matches the rest ("chipotle burrito bowl"): search the rest everywhere instead
+    if(pool&&!cand.size)for(const i of new Set(per.flatMap(m=>[...m.keys()]))){let hit=0,sum=0;for(const m of per){const v=m.get(i);if(v){hit++;sum+=v}}
+      if(hit>=need)cand.set(i,(sum/Math.max(1,toks.length)+hit*.15)*.6)}}   // ranked below that chain's own items
   const scored=[...cand].map(([i,s])=>{const f=D.foods[i];let b=s*10;
     // the dish itself named first ("Egg, whole…" for "egg") beats a dish that merely contains it
     if(toks.length&&toks.every(t=>f.head.some(w=>w===t||w.startsWith(t)||w===t+'s')))b+=2.2;
@@ -3893,29 +3895,93 @@ function searchFoods(q){
     b-=f.len/45;                                       // plainer names first
     return {f,b}});
   scored.sort((a,b)=>b.b-a.b);
-  return scored.slice(0,40).map(x=>x.f);
+  return scored.slice(0,40).map(x=>{x.f._s=x.b;return x.f});
+}
+/* ---------- Brands & restaurants: about 381k foods from 15k brands (USDA Branded Foods + MenuStat chain menus), split
+   into 150 KB files by brand. The brand list loads once; a search that names a brand fetches only that brand's file. ---------- */
+const BR={list:null,loading:null,files:new Map(),key:new Map(),first:new Map(),p2:new Map(),total:0};
+function loadBrands(){
+  if(BR.list)return Promise.resolve(BR);
+  if(!BR.loading)BR.loading=fetch('foods/brands.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
+    BR.list=j.b.map(([n,file,count])=>({n,file,count,key:ffCompact(n),fw:ffWords(n)}));
+    for(const b of BR.list){BR.total+=b.count;
+      if(!BR.key.has(b.key))BR.key.set(b.key,b);
+      if(b.fw.length>1&&b.fw[0].length>=4){const a=BR.first.get(b.fw[0])||[];a.push(b);BR.first.set(b.fw[0],a)}
+      const p=b.key.slice(0,2),a=BR.p2.get(p)||[];a.push(b);BR.p2.set(p,a)}
+    return BR}).catch(e=>{BR.loading=null;throw e});
+  return BR.loading;
+}
+function loadBrandFile(i){
+  if(!BR.files.has(i))BR.files.set(i,fetch(`foods/b${String(i).padStart(3,'0')}.json`).then(r=>{if(!r.ok)throw 0;return r.json()})
+    .catch(e=>{BR.files.delete(i);throw e}));
+  return BR.files.get(i);
+}
+// which brand (if any) the search names: "chobani greek yogurt", "chic fil a spicy", "premier shake"
+function findBrand(toks){
+  if(!BR.list)return null;
+  let best=null;
+  for(let len=Math.min(4,toks.length);len>=1;len--){
+    for(let s=0;s+len<=toks.length;s++){
+      const span=toks.slice(s,s+len).join('');if(span.length<3)continue;
+      let b=BR.key.get(span),how=3;
+      // a brand's first word ("premier"), but never an everyday food word ("rice", "turkey")
+      if(!b&&len===1&&span.length>=4&&!(FF.data&&FF.data.vocab.has(span))){const a=BR.first.get(span);if(a){b=a[0];how=1}}
+      if(!b&&span.length>=6){const cap=span.length>=12?2:1;let bd=cap+1;                   // light typos ("chobanni")
+        for(const c of BR.p2.get(span.slice(0,2))||[]){if(Math.abs(c.key.length-span.length)>cap)continue;const d=ffDist(span,c.key,cap);
+          if(d<bd||(d===bd&&b&&c.count>b.count)){bd=d;b=c}}
+        if(bd>cap)b=null;else how=2}
+      // several brands in one search ("starbucks caffe latte"): the surer match, then the bigger brand
+      if(b&&(!best||how>best.how||(how===best.how&&b.count>best.b.count)))best={b,s,len,how}}}
+  return best;
+}
+function brandResults(hit,toks,data){
+  const rows=(data&&data[hit.b.n])||[];
+  const rest=toks.filter((t,i)=>(i<hit.s||i>=hit.s+hit.len)&&!FF_STOP.has(t));
+  const need=rest.length<=2?rest.length:Math.ceil(rest.length*.6);
+  const out=[];
+  for(const r of rows){
+    const words=ffWords(r[0]);let hit2=0,sum=0;
+    for(const t of rest){let v=0;const cap=t.length>=7?2:t.length>=4?1:0;
+      for(const w of words){let x=0;
+        if(w===t)x=1;else if(w===t+'s'||w+'s'===t||w===t+'es'||w+'es'===t)x=.95;else if(w.startsWith(t))x=.9;
+        else if(cap&&w[0]===t[0]&&ffDist(t,w,cap)<=cap)x=.75;
+        if(x>v)v=x}
+      if(v){hit2++;sum+=v}}
+    if(hit2<need)continue;
+    const name=ffNorm(r[0]).startsWith(ffNorm(hit.b.n))?r[0]:hit.b.n+' '+r[0];
+    let sc=(rest.length?sum/rest.length*10:8)+(hit.how>=2?5:3)-name.length/45+(rest.length&&words[0]&&words[0].startsWith(rest[0])?.8:0);
+    out.push({n:name,k:+r[1],p:+r[2],c:+r[3],f:+r[4],por:[{v:String(r[5]||'1 serving'),g:+r[6]||0}],_s:sc,br:1})}
+  out.sort((a,b)=>b._s-a._s);
+  return out.slice(0,40);
 }
 // one serving of a food, in the app's usual item shape
 function ffItem(f){
-  const p=f.por[0]||{v:'100 g',g:100},m=p.g/100;
-  return {n:f.n,v:p.v,gr:p.g,sv:1,k:r1(f.k*m),p:r1(f.p*m),c:r1(f.c*m),f:r1(f.f*m)};
+  const p=f.por[0]||{v:'100 g',g:100},m=p.g>0?p.g/100:1;
+  return {n:f.n,v:p.v,gr:p.g>0?p.g:null,sv:1,k:r1(f.k*m),p:r1(f.p*m),c:r1(f.c*m),f:r1(f.f*m)};
 }
 function renderFind(){
   const q=$('#ffQ').value.trim(),L=$('#ffList');$('#ffClear').hidden=!q;
   if(!FF.data){L.innerHTML=`<div class="qempty">${FF.err?'Couldn’t load the food list. Check your connection and try again.':'Loading foods…'}</div>`;return}
-  if(!q){FF.rows=[];L.innerHTML=`<div class="qempty">Search <b>${D_COUNT()}</b> foods, from eggs to a Big Mac.</div><p class="ffsrc">Nutrition from USDA FoodData Central</p>`;return}
+  if(!q){FF.rows=[];L.innerHTML=`<div class="qempty">Search <b>${D_COUNT()}</b> foods, from eggs to Chobani to Chick-fil-A.</div><p class="ffsrc">Nutrition from USDA FoodData Central and MenuStat</p>`;return}
   FF.rows=searchFoods(q);
+  const toks=ffWords(q),hit=findBrand(toks);   // brand files use the words as typed
+  if(hit){const p=loadBrandFile(hit.b.file);let data=null;p.then(d=>{data=d}).catch(()=>{});
+    if(!FF.brandCache||FF.brandCache.file!==hit.b.file){p.then(d=>{FF.brandCache={file:hit.b.file,d};if($('#ffQ').value.trim()===q)renderFind()}).catch(()=>{})}
+    else data=FF.brandCache.d;
+    if(data){const seen=new Set(),mix=[...brandResults(hit,toks,data),...FF.rows].sort((a,b)=>b._s-a._s)
+      .filter(f=>{const k=f.n.toLowerCase();if(seen.has(k))return false;seen.add(k);return true});FF.rows=mix.slice(0,40)}}
   L.innerHTML=FF.rows.length?FF.rows.map((f,ix)=>{const it=ffItem(f);
     return `<button type="button" class="qrow" data-fi="${ix}"><span class="qt"><b>${esc(f.n)}</b><small><b>${fmt(it.k)}</b> cal<i>·</i><b>${fmt(it.p)}</b>g protein<i>·</i>${esc(it.v)}</small></span><span class="qplus" aria-hidden="true">+</span></button>`}).join('')
       +`<div class="ffmore">Not it? <button type="button" id="ffAlt">Describe it instead</button></div>`
     :`<div class="qempty">No matches for “${esc(q)}”.<br><button type="button" class="ffalt" id="ffAlt">Describe it to Claude instead</button></div>`;
 }
-const D_COUNT=()=>FF.data?String(FF.data.foods.length):'';
+const D_COUNT=()=>{const n=(FF.data?FF.data.foods.length:0)+BR.total;return n>=1000?Math.floor(n/1000)+'k':String(n)};
 let ffT=null;
 function openFind(){
   $('#ffQ').value='';FF.err=false;$('#ffind').hidden=false;renderFind();
   setTimeout(()=>$('#ffQ').focus(),60);
   loadFoods().then(()=>renderFind()).catch(()=>{FF.err=true;renderFind()});
+  loadBrands().then(()=>{if(FF.data)renderFind()}).catch(()=>{});
 }
 function closeFind(){$('#ffind').hidden=true;$('#ffQ').blur()}
 $('#ffQ').addEventListener('input',()=>{clearTimeout(ffT);ffT=setTimeout(()=>{renderFind();$('#ffList').scrollTop=0},70)});
