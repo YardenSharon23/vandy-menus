@@ -3039,9 +3039,24 @@ function notePicksShown(picks){
   for(const c of picks){const k=String(c.items[0].n).toLowerCase().trim(),d=(seen[k]||[]).filter(x=>x>=cut);if(!d.includes(today)){d.push(today);ch=true}seen[k]=d}
   for(const k of Object.keys(seen)){seen[k]=seen[k].filter(x=>x>=cut);if(!seen[k].length){delete seen[k];ch=true}}
   if(ch)LS.set(PICK_SEEN,seen)}
+// Which places Top picks may suggest: open now (or opening within the hour). Between meals, when nothing is open,
+// the places opening next today. Never a place that's closed for the rest of the day.
+function pickHalls(){
+  if(!hoursData)return null;   // no hours yet: don't guess
+  const now=new Date(),toMidnight=1440-(now.getHours()*60+now.getMinutes());
+  const sts=MENU_UNITS.map(id=>[id,hallStatus(id)]).filter(([,s])=>s);
+  const ok=new Set(sts.filter(([,s])=>s.open||s.wait<=60).map(([id])=>id));
+  if(ok.size)return ok;
+  const later=sts.filter(([,s])=>!s.open&&s.wait<toMidnight);
+  if(!later.length)return ok;   // closed for the night: no picks
+  const first=Math.min(...later.map(([,s])=>s.wait));
+  return new Set(later.filter(([,s])=>s.wait<=first+60).map(([id])=>id));
+}
 function topPicks(meal){
   const ctx=eatContext();const out=[],pen=pickPenalties(),pk=i=>pen(String(i.n).toLowerCase().trim());
+  const allowed=pickHalls();
   for(const id of MENU_UNITS){
+    if(allowed&&!allowed.has(id))continue;
     const st=hallStatus(id);const items=hallItems(id,meal);
     const mains=items.filter(i=>i.kind==='main'&&!hates(i,ctx.pm.hate)&&fitsDiet(i,ctx.pm.diet));
     const sides=items.filter(i=>i.kind==='side'&&!hates(i,ctx.pm.hate)&&fitsDiet(i,ctx.pm.diet)&&(+i.k||0)>=60);
@@ -3088,7 +3103,7 @@ function renderPicks(){
   const box=$('#picks');
   if(!eat.loaded){box.innerHTML='<div class="pickempty">Loading today\'s menus…</div>';return}
   const picks=topPicks(eat.meal);
-  if(!picks.length){box.innerHTML=`<div class="pickempty">No ${eat.meal.toLowerCase()} menus are posted right now.</div>`;return}
+  if(!picks.length){const a=pickHalls();box.innerHTML=`<div class="pickempty">${a&&!a.size?'Nothing’s open right now. Picks come back when the next meal opens.':`No ${eat.meal.toLowerCase()} menus are posted at the places open now.`}</div>`;return}
   eat.pickList=picks;notePicksShown(picks);
   // One tinted panel with ranked rows (1–3), so the picks read as recommendations, not as more halls.
   box.innerHTML=picks.map((c,ix)=>{
