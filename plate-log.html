@@ -1791,7 +1791,7 @@ html.finder #streakBtn{display:none}
 .askpage .chatpage{max-width:500px;margin:0 auto;width:100%}
 /* centre the tabs: an invisible twin of the gear on the left, so the tabs sit between two equal sides */
 header.appbar::after{content:"";order:-1;flex:none;width:10px;height:1px}   /* narrower than the gear: the tabs sit a touch left, balancing the gear on the right */
-@media (max-width:440px){header.appbar{gap:2px}}
+
 @media (max-width:340px){header.appbar .tabs button{font-size:.9rem}}
 /* The bar uses the same column as the page content: the spacer lines up with the streak badge, the gear with the Beer
    badge. --sbw is the pages' scrollbar width (0 on phones), so the column is identical above and below it. */
@@ -1803,6 +1803,19 @@ header.appbar{--col:max(16px, calc((100% - var(--sbw, 0px) - 500px) / 2));
 header.appbar .tabs{display:flex;justify-content:space-evenly;align-items:stretch}
 header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{flex:none;padding-left:10px;padding-right:10px;font-weight:650}
 header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
+/* One leading edge (Apple's rule: the first item sits on the content margin). "Track" starts exactly where the streak
+   pill starts, the gear ends where the Beer pill ends, and the four gaps between them (word, word, word, word, gear)
+   are equal at every width. How: no spacer, no bar gap; the tabs fill the column with space-between plus an invisible
+   last item at the gear's left edge. Each tab keeps a roomy tap area (padding) that its negative margin cancels, so
+   the spacing is measured from the words themselves. */
+header.appbar::after{content:none}
+header.appbar,header.appbar[class]{gap:0}
+header.appbar .tabs{flex:1;min-width:0;max-width:none;margin:0;justify-content:space-between}
+header.appbar .tabs::after{content:"";flex:none;width:0}
+/* food finder mode has just two tabs: they sit together on the left instead of spreading across the bar */
+html.finder header.appbar .tabs{justify-content:flex-start;gap:32px}
+html.finder header.appbar .tabs::after{content:none}
+header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padding-left:10px;padding-right:10px;margin:0 -10px}
 /* ===== macros, one tight block: PROTEIN · pace / big protein number with carbs + fat beside it / one thin bar ===== */
 .macros{gap:0}
 .macros .p{gap:7px}
