@@ -8,6 +8,8 @@ sub key { my $s=lc shift; $s=~s/[^a-z0-9]+//g; return $s }
 while(my $l=<STDIN>){ chomp $l; my @c=split /\t/,$l,-1; next unless @c>=9 && length $c[8];
   my $k=key($c[8]); next unless length $k>=2;
   my $b=$c[8]; my $nm=$c[1];
+  # restaurant build-your-own parts ("Red Sauce, Reg, for Smothered Burrito", "Cheddar, for Large Pizza") aren't things people order
+  next if $c[0] eq 'r' && $nm=~/,\s*for\s+(?:the\s+|a\s+)?[A-Z0-9]/;
   push @{$rows{$k}},[$c[0],$nm,0+$c[2],0+$c[3],0+$c[4],0+$c[5],$c[6],0+$c[7]];
   $disp{$k}{$b}++; }
 my @brands=grep { @{$rows{$_}}>=3 } keys %rows;

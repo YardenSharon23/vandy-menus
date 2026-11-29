@@ -1936,7 +1936,7 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
     </div>
     <!-- protein, carbs and fat read the same way: name, amount of goal, a bar. Protein's pace is the one extra word. -->
     <div class="macros">
-      <div class="mc p"><div class="mtop"><span class="ml">Protein</span><span class="pace" id="paceLab"></span></div><div class="mrow"><span class="mv"><b id="proNum">0</b><small id="proOf">g</small></span><div class="msub"> <div class="mc c"><span class="mv"><span class="ml">Carbs</span><b id="carbNum">0</b><small id="carbOf">g</small></span></div> <div class="mc f"><span class="mv"><span class="ml">Fat</span><b id="fatNum">0</b><small id="fatOf">g</small></span></div> </div></div><div class="track"><i id="proBar" style="width:0"></i><span class="ptick" id="proTick" hidden></span></div></div>
+      <div class="mc p"><div class="mtop"><span class="ml">Protein</span><span class="pace" id="paceLab"></span></div><div class="mrow"><span class="mv"><b id="proNum">0</b><small id="proOf"></small></span><div class="msub"> <div class="mc c"><span class="mv"><span class="ml">Carbs</span><b id="carbNum">0</b><small id="carbOf"></small></span></div> <div class="mc f"><span class="mv"><span class="ml">Fat</span><b id="fatNum">0</b><small id="fatOf"></small></span></div> </div></div><div class="track"><i id="proBar" style="width:0"></i><span class="ptick" id="proTick" hidden></span></div></div>
     </div>
     <div class="minor">
             
@@ -2525,7 +2525,7 @@ function renderToday(){queueMicrotask(renderQuip);
   // amber beer arc meet exactly when you've eaten that much.
   const bkT=beerK();
   $('#kcalOf').textContent=!G.k?'calories':isOver?`${over} calories over`:`of ${Math.round(G.k)} calories`;
-  countTo($('#proNum'),t.p);$('#proOf').textContent=G.p?`/ ${fmt(G.p)} g`:'g';
+  countTo($('#proNum'),t.p);$('#proOf').textContent=G.p?`/ ${fmt(G.p)}`:'';
   const pp=G.p>0?Math.min(100,t.p/G.p*100):0;
   $('#proBar').style.width=(t.p>0?Math.max(pp,3):0)+'%';   // a sliver shows as soon as any protein is logged
   // Room for beer: calories set aside are drawn from the right end of the arc, and every "how far along am I"
@@ -2548,8 +2548,8 @@ function renderToday(){queueMicrotask(renderQuip);
   $('#beerBtn').setAttribute('aria-label',B?`Room for beer: ${fmtBeer(B.n)} ${B.n===1?'beer':'beers'}, ${fmt(bk)} calories set aside`:'Room for beer');
   const foodK=Math.max(1,G.k-bk);
   renderPace(t,G,G.k?Math.min(1,t.k/foodK):0,pp/100);
-  $('#carbNum').textContent=fmt(t.c);$('#carbOf').textContent=G.c?` / ${fmt(G.c)} g`:' g';
-  $('#fatNum').textContent=fmt(t.f);$('#fatOf').textContent=G.f?` / ${fmt(G.f)} g`:' g';
+  $('#carbNum').textContent=fmt(t.c);$('#carbOf').textContent=G.c?` / ${fmt(G.c)}`:'';
+  $('#fatNum').textContent=fmt(t.f);$('#fatOf').textContent=G.f?` / ${fmt(G.f)}`:'';
 
   const es=entries().slice().sort((a,b)=>a.t<b.t?-1:1);
   $('#log').hidden=!es.length&&!B;
@@ -3805,7 +3805,7 @@ const BRANDS=["Chick-fil-A","McDonald's","Burger King","Wendy's","Taco Bell","Su
 const ffNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/['’]s\b/g,'s').replace(/['’.]/g,'');
 const ffWords=s=>ffNorm(s).split(/[^a-z0-9]+/).filter(Boolean);
 const ffCompact=s=>ffWords(s).join('');
-const FF_ALIAS={coke:['cola'],pepsi:['cola'],soda:['soft','drink'],pop:['soft','drink'],fries:['french','fries'],oj:['orange','juice'],pb:['peanut','butter'],
+const FF_ALIAS={coke:['soft','drink','cola'],pepsi:['soft','drink','cola'],soda:['soft','drink'],pop:['soft','drink'],fries:['french','fries'],oj:['orange','juice'],pb:['peanut','butter'],
   pbj:['peanut','butter','jelly'],shake:['milkshake'],tator:['tater'],hashbrowns:['hash','brown'],donut:['doughnut'],donuts:['doughnut']};
 const FF_STOP=new Set(['a','an','the','of','with','and','w','in','on','from','some','my']);
 // edit distance with adjacent swaps, capped: returns cap+1 once it's clearly too far
@@ -3833,7 +3833,7 @@ function ffPortions(por,head,words){
   return por.map((p,ix)=>({p,s:sc(p)-ix*.01})).sort((a,b)=>b.s-a.s).map(x=>x.p);
 }
 // plain, everyday versions get a nudge so "egg" or "rice" open on what people usually mean
-const FF_COMMON=[/^Egg, whole, (scrambled|fried|boiled|cooked)/,/^Egg, whole, scrambled$/,/^Soft drink, cola$/,/^Rice, (white|brown), cooked$/,/^Pizza, cheese, from restaurant or fast food$/,
+const FF_COMMON=[/^Egg, whole, (scrambled|fried|boiled|cooked)/,/^Egg, whole, scrambled$/,/^Soft drink, cola$/,/^Rice, (white|brown), cooked$/,/^Pizza, cheese$/,
   /^Bagel$/,/^Chicken breast, baked, broiled, or roasted, skin not eaten, from raw$/,/^Banana, raw$/,/^Oatmeal$/,/^Apple, raw$/,/^Avocado, raw$/,
   /^Milk, (whole|reduced fat \(2%\))$/,/^Bread, white$/,/^Pasta, cooked$/,/^Salmon, baked or broiled$/,/^Steak, NS/,/^Peanut butter$/,/^Coffee, brewed$/];
 const FF_GENERIC=/^(fish|fast foods?|beverages|restaurant|snacks|candies|cereals?( ready-to-eat)?|alcoholic beverage)$/i;
@@ -3933,11 +3933,12 @@ function findBrand(toks){
     for(let s=0;s+len<=toks.length;s++){
       const span=toks.slice(s,s+len).join('');if(span.length<3)continue;
       let b=BR.key.get(span),how=3;
+      if(b&&len===1&&b.count<30&&FF.data&&FF.data.vocab.has(span))b=null;   // "yogurt" is a food, not a small brand
       // a brand's first word ("premier"), but never an everyday food word ("rice", "turkey")
       if(!b&&len===1&&span.length>=4&&!(FF.data&&FF.data.vocab.has(span))){const a=BR.first.get(span);if(a){b=a[0];how=1}}
       // a tiny brand that shares the word loses to the big one ("panera" means Panera Bread, not a 3-item "Panera")
       else if(b&&len===1){const a=BR.first.get(span);if(a&&a[0].count>b.count*4)b=a[0]}
-      if(!b&&span.length>=6){const cap=span.length>=12?2:1;let bd=cap+1;                   // light typos ("chobanni")
+      if(!b&&span.length>=6&&!(len===1&&FF.data&&FF.data.vocab.has(span))){const cap=span.length>=12?2:1;let bd=cap+1;                   // light typos ("chobanni")
         for(const c of BR.p2.get(span.slice(0,2))||[]){if(Math.abs(c.key.length-span.length)>cap)continue;const d=ffDist(span,c.key,cap);
           if(d<bd||(d===bd&&b&&c.count>b.count)){bd=d;b=c}}
         if(bd>cap)b=null;else how=2}
