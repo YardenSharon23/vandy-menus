@@ -1574,6 +1574,19 @@ header.appbar .iconbtn svg{width:18px;height:18px}
 .qrow small i{font-style:normal;margin:0 6px;color:var(--faint)}
 .qrow .qplus{width:32px;height:32px}
 .qempty{padding:26px 2px 18px;text-align:center}
+/* ===== Find your food: Quick add's sheet and rows, with the Find tab's search field ===== */
+.ff .esearch{height:46px;margin-top:-4px}
+.ff .esearch input{font-size:16px}
+.ff .esearch input::-webkit-search-cancel-button{display:none}
+.ff .esearch:focus-within{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 0 0 4px rgba(255,255,255,.03)}
+.ff .qlist{min-height:min(40vh,300px)}
+.ff .qempty b{color:var(--ink);font-weight:600}
+.ff .qempty .ffalt{display:inline-block;margin-top:12px;border:0;border-radius:99px;padding:9px 16px;background:var(--soft);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);color:var(--blue-2);font-size:.84rem;font-weight:600}
+.ff .qempty .ffalt:active{opacity:.7}
+.ff .ffsrc{font-size:.68rem;color:var(--faint);text-align:center;margin:-8px 0 -6px}
+.ff .ffmore{padding:14px 2px 6px;border-top:1px solid var(--line);text-align:center;font-size:.8rem;color:var(--muted)}
+.ff .ffmore button{border:0;background:none;padding:4px 2px;color:var(--blue-2);font:inherit;font-weight:600}
+#ffList.mswap{animation:mswap .3s var(--spring) both}
 /* "Using these": the same quiet green check as "Using suggested", no pill */
 #pRec #pUse.used{background:none!important;padding:6px 0;display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:600;color:rgba(61,220,132,.8);opacity:1}
 #pRec #pUse.used .sn{position:static;display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:rgba(61,220,132,.85);color:#05230f}
@@ -2028,6 +2041,7 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
     </div>
     <!-- the + menu: grows up out of the + button -->
     <div class="addmenu" id="addMenu" role="menu" hidden>
+      <button type="button" role="menuitem" data-add="find"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></span>Find your food</button>
       <button type="button" role="menuitem" data-add="photo"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.2A2.2 2.2 0 0 1 5.7 7h1.8l1.3-1.9A1.5 1.5 0 0 1 10 4.5h4a1.5 1.5 0 0 1 1.2.6L16.5 7h1.8a2.2 2.2 0 0 1 2.2 2.2v8.1a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2z"/><circle cx="12" cy="13.2" r="3.4"/></svg></span>Take a photo</button>
       <button type="button" role="menuitem" data-add="library"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/></svg></span>Upload photo</button>
       <button type="button" role="menuitem" data-add="manual"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>Add manually</button>
@@ -2090,6 +2104,20 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
     </div>
     <div class="qlist" id="qkList"></div>
     <div class="actions"><button type="button" class="btn ghost" id="qkClose">Close</button></div>
+  </div>
+</div>
+
+<!-- Find your food: search a built-in food list (USDA FoodData Central), all on the device -->
+<div class="scrim" id="ffind" hidden>
+  <div class="sheet qk ff" role="dialog" aria-modal="true" aria-labelledby="ffTitle">
+    <h2 id="ffTitle">Find your food</h2>
+    <div class="esearch">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+      <input id="ffQ" type="search" placeholder="Egg, Big Mac, Greek yogurt…" aria-label="Search foods" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" class="eclear" id="ffClear" aria-label="Clear search" hidden>✕</button>
+    </div>
+    <div class="qlist" id="ffList" aria-live="polite"></div>
+    <div class="actions"><button type="button" class="btn ghost" id="ffClose">Close</button></div>
   </div>
 </div>
 
@@ -3727,7 +3755,8 @@ $('#addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]'
   if(a==='photo')openWhere('photo');
   else if(a==='library')openWhere('library');
   else if(a==='manual'){openReview({mode:'new',meal:{name:mealAt(),hall:'',items:[],tot:{k:0,p:0,c:0,f:0}}});state.draft.manual=true;setTimeout(()=>$('#rvName').focus(),60)}
-  else if(a==='quick')openQuick()});
+  else if(a==='quick')openQuick();
+  else if(a==='find')openFind()});
 // Every food you've logged, newest first, with how often it comes up.
 function pastFoods(){
   const map=new Map();
@@ -3757,6 +3786,148 @@ $('#qkList').addEventListener('click',e=>{const b=e.target.closest('[data-qi]');
   openReview({mode:'new',meal:{name:mealAt(),hall:r.hall,items:[it],tot:{k:it.k*it.sv,p:it.p*it.sv,c:it.c*it.sv,f:it.f*it.sv}}})});
 $('#qkClose').addEventListener('click',()=>{$('#quick').hidden=true});
 $('#quick').addEventListener('click',e=>{if(e.target.id==='quick')$('#quick').hidden=true});
+
+/* ---------- Find your food: a built-in list of about 12.7k foods (USDA FoodData Central: FNDDS + SR Legacy, which
+   includes many chain items). Loaded once, on first open, then searched on the device: free and instant.
+   File shape: {n: count of FNDDS foods (listed first), f: [[name, kcal, p, c, f (per 100 g), "portion", grams, …]]} ---------- */
+const FF={data:null,loading:null,rows:[],q:''};
+const BRANDS=["Chick-fil-A","McDonald's","Burger King","Wendy's","Taco Bell","Subway","Pizza Hut","Domino's","Papa John's","KFC",
+  "Popeyes","Little Caesars","Arby's","Applebee's","Olive Garden","Denny's","Chipotle","Cracker Barrel","Chili's"];
+const ffNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/['’]s\b/g,'s').replace(/['’.]/g,'');
+const ffWords=s=>ffNorm(s).split(/[^a-z0-9]+/).filter(Boolean);
+const ffCompact=s=>ffWords(s).join('');
+const FF_ALIAS={coke:['cola'],pepsi:['cola'],soda:['soft','drink'],pop:['soft','drink'],fries:['french','fries'],oj:['orange','juice'],pb:['peanut','butter'],
+  pbj:['peanut','butter','jelly'],shake:['milkshake'],tator:['tater'],hashbrowns:['hash','brown'],donut:['doughnut'],donuts:['doughnut']};
+const FF_STOP=new Set(['a','an','the','of','with','and','w','in','on','from','some','my']);
+// edit distance with adjacent swaps, capped: returns cap+1 once it's clearly too far
+function ffDist(a,b,cap){
+  if(Math.abs(a.length-b.length)>cap)return cap+1;
+  let p2=null,p=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const c=[i];let lo=i;
+    for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(p2&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,p2[j-2]+1);c[j]=v;if(v<lo)lo=v}
+    if(lo>cap)return cap+1;p2=p;p=c}
+  return p[b.length];
+}
+// the serving a person most likely had goes first: "1 bagel" or "1 medium" over "1 miniature" or "1 tbsp"
+function ffPortions(por,head,words){
+  const sing=head.map(w=>w.replace(/(es|s)$/,'')),all=words.filter(w=>w.length>2).map(w=>w.replace(/(es|s)$/,''));
+  const sc=p=>{const l=p.v.toLowerCase();let s=0;
+    if(/\b(medium|regular)\b/.test(l))s+=3;
+    if(sing.some(w=>w.length>2&&l.includes(w)))s+=3;
+    s+=all.filter(w=>l.includes(w)).length*.8;                     // "1 McDonald's Big Mac" over "1 Mac Jr"
+    if(/^1 (cup|serving|piece|slice|sandwich|item|order|burger|taco|burrito|bowl|container|bar|bottle|can|fillet|filet|breast|patty|steak)\b/.test(l))s+=1.5;
+    if(/^1 (fry|french fry|chip|crisp|cracker|cereal piece|shoestring)\b/.test(l))s-=3;
+    if(/mini|small|snack|kid|tbsp|tsp|\b(oz|fl oz|lb|g)\b|crumb|drop|gram|pat\b|bite/.test(l))s-=3;
+    if(/large|extra|jumbo|family|whole pizza|pie\b/.test(l))s-=1;
+    return s};
+  return por.map((p,ix)=>({p,s:sc(p)-ix*.01})).sort((a,b)=>b.s-a.s).map(x=>x.p);
+}
+// plain, everyday versions get a nudge so "egg" or "rice" open on what people usually mean
+const FF_COMMON=[/^Egg, whole, (scrambled|fried|boiled|cooked)/,/^Egg, whole, scrambled$/,/^Soft drink, cola$/,/^Rice, (white|brown), cooked$/,/^Pizza, cheese, from restaurant or fast food$/,
+  /^Bagel$/,/^Chicken breast, baked, broiled, or roasted, skin not eaten, from raw$/,/^Banana, raw$/,/^Oatmeal$/,/^Apple, raw$/,/^Avocado, raw$/,
+  /^Milk, (whole|reduced fat \(2%\))$/,/^Bread, white$/,/^Pasta, cooked$/,/^Salmon, baked or broiled$/,/^Steak, NS/,/^Peanut butter$/,/^Coffee, brewed$/];
+const FF_GENERIC=/^(fish|fast foods?|beverages|restaurant|snacks|candies|cereals?( ready-to-eat)?|alcoholic beverage)$/i;
+function ffIndex(raw){
+  const seen=new Set();
+  const foods=raw.f.filter(r=>{const k=String(r[0]).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).map((r,i)=>{const por=[];for(let j=5;j+1<r.length;j+=2)por.push({v:String(r[j]).replace(/,?\s*\bNFS\b/g,'').trim(),g:+r[j+1]});
+    const seg=String(r[0]).split(','),head=ffWords(FF_GENERIC.test(seg[0].trim())&&seg[1]?seg[1]:seg[0]);   // "Fish, salmon, …" is about salmon
+    return {i,n:r[0],k:+r[1],p:+r[2],c:+r[3],f:+r[4],por:ffPortions(por,head,ffWords(r[0])),fn:i<(raw.n||0),words:[...new Set(ffWords(r[0]))],head,len:r[0].length,brand:-1,
+      common:FF_COMMON.some(re=>re.test(r[0])),rare:/frozen mixture|unprepared|dry mix|as purchased|unheated|industrial|ingredient|powder|concentrate/i.test(r[0])}});
+  const bc=BRANDS.map(ffCompact);
+  for(const f of foods){const c=ffCompact(f.n);f.brand=bc.findIndex(b=>c.includes(b))}
+  const vocab=new Map();
+  for(const f of foods)for(const w of f.words){let a=vocab.get(w);if(!a)vocab.set(w,a=[]);a.push(f.i)}
+  return {foods,vocab,words:[...vocab.keys()],bc};
+}
+function loadFoods(){
+  if(FF.data)return Promise.resolve(FF.data);
+  if(!FF.loading)FF.loading=(async()=>{
+    for(const u of ['foods.json']){   // published next to the page
+      try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.f))return FF.data=ffIndex(j)}catch(e){}}
+    throw new Error('foods');
+  })().catch(e=>{FF.loading=null;throw e});
+  return FF.loading;
+}
+// how well a typed word matches a word in the list: exact 1, start-of-word .9, plural .95, a typo .75
+function ffTokMatches(D,t){
+  const out=new Map(),cap=t.length>=7?2:t.length>=4?1:0;
+  for(const w of D.words){let s=0;
+    if(w===t)s=1;else if(w===t+'s'||w+'s'===t||w===t+'es'||w+'es'===t)s=.95;
+    else if(t.length>=2&&w.startsWith(t))s=t.length>=3?.9:.7;
+    else if(cap&&w[0]===t[0]&&ffDist(t,w,cap)<=cap)s=.75;                                      // a typo of the whole word
+    else if(t.length>=6&&w.length>t.length&&w[0]===t[0]&&ffDist(t,w.slice(0,t.length),1)<=1)s=.65;   // a typo while still typing
+    if(s)for(const i of D.vocab.get(w)){if((out.get(i)||0)<s)out.set(i,s)}}
+  return out;
+}
+function searchFoods(q){
+  const D=FF.data;if(!D)return [];
+  let toks=ffWords(q).flatMap(t=>FF_ALIAS[t]||[t]);if(!toks.length)return [];
+  // a chain named in the search (any spacing, light typos: "chic fil a", "papa johns", "mcdonalds")
+  let brand=-1;
+  outer:for(let len=Math.min(4,toks.length);len>=1;len--)for(let s=0;s+len<=toks.length;s++){
+    const span=toks.slice(s,s+len).join('');if(span.length<3)continue;
+    const bi=D.bc.findIndex(b=>b===span||(span.length>=5&&((span.length>=b.length*.7&&b.startsWith(span))||ffDist(span,b,span.length>=8?2:1)<=(span.length>=8?2:1))));
+    if(bi>=0){brand=bi;toks.splice(s,len);break outer}}
+  const sig=toks.filter(t=>!FF_STOP.has(t));if(sig.length||brand<0)toks=sig.length?sig:toks;
+  const per=toks.map(t=>ffTokMatches(D,t));
+  const need=toks.length<=2?toks.length:Math.ceil(toks.length*.6);
+  const cand=new Map();
+  const pool=brand>=0?D.foods.filter(f=>f.brand===brand).map(f=>f.i):null;
+  if(pool&&!toks.length)for(const i of pool)cand.set(i,1);
+  else{
+    const ids=pool||[...new Set(per.flatMap(m=>[...m.keys()]))];
+    for(const i of ids){let hit=0,sum=0;for(const m of per){const v=m.get(i);if(v){hit++;sum+=v}}
+      if(hit>=(pool?Math.min(1,toks.length):need))cand.set(i,sum/Math.max(1,toks.length)+hit*.15)}
+    if(pool&&!cand.size)for(const i of pool)cand.set(i,.2)}
+  const scored=[...cand].map(([i,s])=>{const f=D.foods[i];let b=s*10;
+    // the dish itself named first ("Egg, whole…" for "egg") beats a dish that merely contains it
+    if(toks.length&&toks.every(t=>f.head.some(w=>w===t||w.startsWith(t)||w===t+'s')))b+=2.2;
+    const sg=w=>w.replace(/(es|s)$/,'');
+    if(toks.length&&f.words[0]&&sg(f.words[0])===sg(toks[0]))b+=1.2;
+    if(toks.length&&f.head.length===toks.length&&f.head.every((w,j)=>sg(w)===sg(toks[j])))b+=1.5;   // the name is just what you typed
+    if(f.common)b+=2;
+    if(f.rare)b-=3;
+    if(f.fn)b+=.6;                                     // everyday dishes before raw ingredients
+    if(f.por.length)b+=.4;                             // a real serving size to start from
+    b-=f.len/45;                                       // plainer names first
+    return {f,b}});
+  scored.sort((a,b)=>b.b-a.b);
+  return scored.slice(0,40).map(x=>x.f);
+}
+// one serving of a food, in the app's usual item shape
+function ffItem(f){
+  const p=f.por[0]||{v:'100 g',g:100},m=p.g/100;
+  return {n:f.n,v:p.v,gr:p.g,sv:1,k:r1(f.k*m),p:r1(f.p*m),c:r1(f.c*m),f:r1(f.f*m)};
+}
+function renderFind(){
+  const q=$('#ffQ').value.trim(),L=$('#ffList');$('#ffClear').hidden=!q;
+  if(!FF.data){L.innerHTML=`<div class="qempty">${FF.err?'Couldn’t load the food list. Check your connection and try again.':'Loading foods…'}</div>`;return}
+  if(!q){FF.rows=[];L.innerHTML=`<div class="qempty">Search <b>${D_COUNT()}</b> foods, from eggs to a Big Mac.</div><p class="ffsrc">Nutrition from USDA FoodData Central</p>`;return}
+  FF.rows=searchFoods(q);
+  L.innerHTML=FF.rows.length?FF.rows.map((f,ix)=>{const it=ffItem(f);
+    return `<button type="button" class="qrow" data-fi="${ix}"><span class="qt"><b>${esc(f.n)}</b><small><b>${fmt(it.k)}</b> cal<i>·</i><b>${fmt(it.p)}</b>g protein<i>·</i>${esc(it.v)}</small></span><span class="qplus" aria-hidden="true">+</span></button>`}).join('')
+      +`<div class="ffmore">Not it? <button type="button" id="ffAlt">Describe it instead</button></div>`
+    :`<div class="qempty">No matches for “${esc(q)}”.<br><button type="button" class="ffalt" id="ffAlt">Describe it to Claude instead</button></div>`;
+}
+const D_COUNT=()=>FF.data?String(FF.data.foods.length):'';
+let ffT=null;
+function openFind(){
+  $('#ffQ').value='';FF.err=false;$('#ffind').hidden=false;renderFind();
+  setTimeout(()=>$('#ffQ').focus(),60);
+  loadFoods().then(()=>renderFind()).catch(()=>{FF.err=true;renderFind()});
+}
+function closeFind(){$('#ffind').hidden=true;$('#ffQ').blur()}
+$('#ffQ').addEventListener('input',()=>{clearTimeout(ffT);ffT=setTimeout(()=>{renderFind();$('#ffList').scrollTop=0},70)});
+$('#ffQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#ffQ').blur()}else if(e.key==='Escape'){e.stopPropagation();closeFind()}});
+$('#ffClear').addEventListener('click',()=>{$('#ffQ').value='';renderFind();$('#ffQ').focus()});
+$('#ffList').addEventListener('click',e=>{
+  if(e.target.closest('#ffAlt')){const q=$('#ffQ').value.trim();closeFind();$('#txt').value=q;updateSend();$('#txt').focus();return}
+  const b=e.target.closest('[data-fi]');if(!b)return;const f=FF.rows[+b.dataset.fi];if(!f)return;
+  closeFind();const it=ffItem(f);
+  openReview({mode:'new',meal:{name:mealAt(),hall:'',items:[it],tot:{k:it.k,p:it.p,c:it.c,f:it.f}}})});
+$('#ffClose').addEventListener('click',closeFind);
+$('#ffind').addEventListener('click',e=>{if(e.target.id==='ffind')closeFind()});
 $('#txt').addEventListener('input',updateSend);
 function updateSend(){
   $('#send').hidden=state.busy||!$('#txt').value.trim();$('#stop').hidden=!state.busy;
