@@ -1809,6 +1809,9 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
 .macros .p .mtop .pace{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* one tick style everywhere: a 3px white pill, slightly longer than its track, thin dark edge, soft glow */
 .macros .p .ptick{top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;border-radius:99px;background:#fff;box-shadow:0 0 0 1.5px rgba(13,17,27,.7),0 0 4px rgba(255,255,255,.55)}
+/* bar marker: the same hollow target as the ring (dark centre, status-colour ring, soft glow) */
+.macros .p .ptick{top:50%;bottom:auto;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#10131c;
+  box-shadow:inset 0 0 0 2px var(--pc,#7df0b5),0 0 6px color-mix(in srgb,var(--pc,#7df0b5) 60%,transparent)}
 </style>
 
 <div class="bg" aria-hidden="true"></div>
@@ -1896,8 +1899,8 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
         <circle id="proTip" class="gtip" cx="44" cy="135" r="2.4" fill="#ffffff" opacity="0"/>
         <!-- where protein should be by now (keeping pace with calories): a crisp tick across the protein track -->
         <g id="paceTick" opacity="0" style="transition:opacity .3s">
-          <line id="ptHalo" x1="130" y1="42" x2="130" y2="56" stroke="#0d111b" stroke-opacity=".7" stroke-width="6" stroke-linecap="round"/>
-          <line id="ptLine" x1="130" y1="42" x2="130" y2="56" stroke="#ffffff" stroke-width="3" stroke-linecap="round" style="filter:drop-shadow(0 0 2px rgba(255,255,255,.55))"/>
+          <!-- a hollow "target" marker: dark centre, a ring in the status colour, a soft glow of the same colour -->
+          <circle id="ptDot" cx="130" cy="49" r="6.2" fill="#10131c" stroke="#7df0b5" stroke-width="2.2"/>
         </g>
       </svg>
       <div class="center">
@@ -2448,8 +2451,9 @@ function renderPace(t,G,calPct,proPct){
   const ml=document.querySelector('.macros .p .ml');if(ml)ml.style.color=st==='idle'?'':P.c;   // the label matches the ring
   // tick on the inner ring: where protein would be if it kept pace with calories
   const tick=$('#paceTick'),a=Math.PI*(1-Math.min(1,calPct));
-  for(const l of [$('#ptHalo'),$('#ptLine')]){l.setAttribute('x1',(130+79*Math.cos(a)).toFixed(1));l.setAttribute('y1',(135-79*Math.sin(a)).toFixed(1));
-    l.setAttribute('x2',(130+93*Math.cos(a)).toFixed(1));l.setAttribute('y2',(135-93*Math.sin(a)).toFixed(1))}
+  {const dot=$('#ptDot');dot.setAttribute('cx',(130+86*Math.cos(a)).toFixed(1));dot.setAttribute('cy',(135-86*Math.sin(a)).toFixed(1));
+    const c=R.b||'#7df0b5';dot.setAttribute('stroke',c);dot.style.filter=`drop-shadow(0 0 3px ${c}99)`;
+    document.querySelector('.macros').style.setProperty('--pc',c)}   // the bar's marker uses the same colour
   // the same mark on the protein bar below: "you should be about here by now"
   const bt=$('#proTick');if(bt){bt.style.left=(Math.min(1,calPct)*100).toFixed(1)+'%';bt.hidden=st==='idle'||calPct<=0}
   tick.setAttribute('opacity',st==='idle'||calPct<=0?'0':'1');
