@@ -1786,6 +1786,19 @@ header.appbar{--col:max(16px, calc((100% - var(--sbw, 0px) - 500px) / 2));
 header.appbar .tabs{display:flex;justify-content:space-evenly;align-items:stretch}
 header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{flex:none;padding-left:10px;padding-right:10px;font-weight:650}
 header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
+/* ===== macros, one tight block: PROTEIN · pace / big protein number with carbs + fat beside it / one thin bar ===== */
+.macros{gap:0}
+.macros .p{gap:7px}
+.macros .p .mtop{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.macros .mrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
+.macros .mrow>.mv b{font-size:1.5rem;line-height:1}
+.macros .mrow .msub{display:flex;align-items:baseline;gap:16px;grid-template-columns:none;flex:none}
+.macros .mrow .msub .mc{display:block;gap:0}
+.macros .mrow .msub .mv{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.macros .mrow .msub .ml{font-size:.64rem;letter-spacing:.07em;margin-right:2px;color:var(--muted)!important}
+.macros .mrow .msub .mv b{font-size:.95rem;font-weight:750}
+.macros .mrow .msub .mv small{font-size:.72rem}
+.macros .p .track{height:6px;margin-top:3px}
 </style>
 
 <div class="bg" aria-hidden="true"></div>
@@ -1871,18 +1884,6 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
           <line id="ptHalo" x1="130" y1="41" x2="130" y2="57" stroke="#0d111b" stroke-opacity=".85" stroke-width="5" stroke-linecap="round"/>
           <line id="ptLine" x1="130" y1="41" x2="130" y2="57" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
         </g>
-        <!-- Before anything is logged the empty rings become a clean plate seen from above, fork and knife either side -->
-        <g id="plate" aria-hidden="true">
-          <circle cx="130" cy="80" r="62" fill="none" stroke="#5fa0ff" stroke-opacity=".12" stroke-width="12"/>
-          <circle cx="130" cy="80" r="45" fill="none" stroke="#3ddc84" stroke-opacity=".10" stroke-width="8"/>
-          <circle cx="130" cy="80" r="36" fill="#ffffff" fill-opacity=".025"/>
-          <g class="utensils" fill="none" stroke="#8a91a6" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M40 46v26M34 46v13a6 6 0 0 0 12 0V46M40 72v44"/>
-            <path d="M224 46c-8 6-10 22-10 36h10v34"/>
-          </g>
-          <text x="130" y="80" text-anchor="middle" class="pl1">Clean plate.</text>
-          <text x="130" y="96" text-anchor="middle" class="pl2">Nothing logged yet</text>
-        </g>
       </svg>
       <div class="center">
         <div class="kcal" id="kcal">0</div>
@@ -1891,12 +1892,7 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
     </div>
     <!-- protein, carbs and fat read the same way: name, amount of goal, a bar. Protein's pace is the one extra word. -->
     <div class="macros">
-      <div class="mc p"><div class="mtop"><span class="ml">Protein</span><span class="pace" id="paceLab"></span></div><span class="mv"><b id="proNum">0</b><small id="proOf">g</small></span><div class="track"><i id="proBar" style="width:0"></i><span class="ptick" id="proTick" hidden></span></div></div>
-      <!-- carbs and fat: one compact line each, side by side, under protein -->
-      <div class="msub">
-        <div class="mc c"><span class="mv"><span class="ml">Carbs</span><b id="carbNum">0</b><small id="carbOf">g</small></span><div class="track"><i id="carbBar" style="width:0"></i></div></div>
-        <div class="mc f"><span class="mv"><span class="ml">Fat</span><b id="fatNum">0</b><small id="fatOf">g</small></span><div class="track"><i id="fatBar" style="width:0"></i></div></div>
-      </div>
+      <div class="mc p"><div class="mtop"><span class="ml">Protein</span><span class="pace" id="paceLab"></span></div><div class="mrow"><span class="mv"><b id="proNum">0</b><small id="proOf">g</small></span><div class="msub"> <div class="mc c"><span class="mv"><span class="ml">Carbs</span><b id="carbNum">0</b><small id="carbOf">g</small></span></div> <div class="mc f"><span class="mv"><span class="ml">Fat</span><b id="fatNum">0</b><small id="fatOf">g</small></span></div> </div></div><div class="track"><i id="proBar" style="width:0"></i><span class="ptick" id="proTick" hidden></span></div></div>
     </div>
     <div class="minor">
             
@@ -2446,7 +2442,7 @@ function renderPace(t,G,calPct,proPct){
 function renderToday(){queueMicrotask(renderQuip);
   // nothing logged and no beer planned → the gauge shows as a clean plate; the first log opens it into the rings
   {const g=document.querySelector('#pToday .gauge');if(g){const e=!entries().length&&!planBeer(),was=g.classList.contains('empty');
-    g.classList.toggle('empty',e);
+    g.classList.remove('empty');   // no "clean plate" state: the gauge always shows
     // the moment the plate opens, the rings wait a beat so the plate visibly grows into them
     if(was&&!e){g.classList.add('opening');clearTimeout(g._op);g._op=setTimeout(()=>g.classList.remove('opening'),900)}}}
   const t=dayTot(),G=goals();
@@ -2493,7 +2489,7 @@ function renderToday(){queueMicrotask(renderQuip);
   renderPace(t,G,G.k?Math.min(1,t.k/foodK):0,pp/100);
   $('#carbNum').textContent=fmt(t.c);$('#carbOf').textContent=G.c?` / ${fmt(G.c)} g`:' g';
   $('#fatNum').textContent=fmt(t.f);$('#fatOf').textContent=G.f?` / ${fmt(G.f)} g`:' g';
-  $('#carbBar').style.width=(G.c?Math.min(100,t.c/G.c*100):0)+'%';$('#fatBar').style.width=(G.f?Math.min(100,t.f/G.f*100):0)+'%';
+
   const es=entries().slice().sort((a,b)=>a.t<b.t?-1:1);
   $('#log').hidden=!es.length&&!B;
   const fresh=seenEntries?es.filter(e=>!seenEntries.has(e.id)).map(e=>e.id):[];
