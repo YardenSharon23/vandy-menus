@@ -1812,6 +1812,10 @@ header.appbar .tabhl,html.finder header.appbar .tabhl{left:0;width:0}
 .macros .mrow .msub .mv b{font-size:.95rem;font-weight:750}
 .macros .mrow .msub .mv small{font-size:.72rem}
 .macros .p .track{height:6px;margin-top:3px}
+/* the protein track wears the Beer / streak pill finish: soft glassy fill, a lit top edge, a shadow under it */
+.macros .p .track{height:8px;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.035),0 1px 3px rgba(0,0,0,.35)}
+.macros .p .track i{border-radius:99px}
 /* bar tick: a slim white bead with a dark edge and a faint glow */
 .macros .p .ptick{top:-3px;bottom:-3px;width:2.5px;margin-left:-1.25px;border-radius:2px;background:#fff;box-shadow:0 0 0 1.5px rgba(13,17,27,.85),0 0 6px rgba(255,255,255,.45)}
 /* the pace word reads as part of the label: PROTEIN · ON PACE */
@@ -2649,7 +2653,8 @@ function findDupes(entry,replaceId){
     &&x.items.every(it=>entry.items.some(n=>sameFood(it.n,n.n))));
 }
 function closeReview(){$('#review').hidden=true;state.draft=null}
-$('#rvCancel').addEventListener('click',()=>{const D=state.draft;if(D&&D.mode==='new')note('Not logged.');closeReview()});
+$('#rvCancel').addEventListener('click',()=>{const D=state.draft,back=D&&D.fromFind;
+  if(D&&D.mode==='new'&&!back)note('Not logged.');closeReview();if(back)reopenFind(back)});
 $('#review').addEventListener('click',e=>{if(e.target.id==='review')$('#rvCancel').click()});
 $('#rvDelete').addEventListener('click',async()=>{const D=state.draft;if(!D)return;if($('#rvDelete').dataset.armed!=='1'){$('#rvDelete').dataset.armed='1';$('#rvDelete').textContent='Tap to confirm';return}
   $('#rvDelete').dataset.armed='';$('#rvDelete').textContent='Delete';closeReview();await removeEntry(D.id)});
@@ -3962,7 +3967,7 @@ function ffItem(f){
 function renderFind(){
   const q=$('#ffQ').value.trim(),L=$('#ffList');$('#ffClear').hidden=!q;
   if(!FF.data){L.innerHTML=`<div class="qempty">${FF.err?'Couldn’t load the food list. Check your connection and try again.':'Loading foods…'}</div>`;return}
-  if(!q){FF.rows=[];L.innerHTML=`<div class="qempty">Search <b>${D_COUNT()}</b> foods, from eggs to Chobani to Chick-fil-A.</div><p class="ffsrc">Nutrition from USDA FoodData Central and MenuStat</p>`;return}
+  if(!q){FF.rows=[];L.innerHTML='';return}
   FF.rows=searchFoods(q);
   const toks=ffWords(q),hit=findBrand(toks);   // brand files use the words as typed
   if(hit){const p=loadBrandFile(hit.b.file);let data=null;p.then(d=>{data=d}).catch(()=>{});
@@ -3973,7 +3978,7 @@ function renderFind(){
   L.innerHTML=FF.rows.length?FF.rows.map((f,ix)=>{const it=ffItem(f);
     return `<button type="button" class="qrow" data-fi="${ix}"><span class="qt"><b>${esc(f.n)}</b><small><b>${fmt(it.k)}</b> cal<i>·</i><b>${fmt(it.p)}</b>g protein<i>·</i>${esc(it.v)}</small></span><span class="qplus" aria-hidden="true">+</span></button>`}).join('')
       +`<div class="ffmore">Not it? <button type="button" id="ffAlt">Describe it instead</button></div>`
-    :`<div class="qempty">No matches for “${esc(q)}”.<br><button type="button" class="ffalt" id="ffAlt">Describe it to Claude instead</button></div>`;
+    :`<div class="qempty">No matches for “${esc(q)}”.</div><div class="ffmore">Not here? <button type="button" id="ffAlt">Describe it instead</button></div>`;
 }
 const D_COUNT=()=>{const n=(FF.data?FF.data.foods.length:0)+BR.total;return n>=1000?Math.floor(n/1000)+'k':String(n)};
 let ffT=null;
@@ -3990,8 +3995,15 @@ $('#ffClear').addEventListener('click',()=>{$('#ffQ').value='';renderFind();$('#
 $('#ffList').addEventListener('click',e=>{
   if(e.target.closest('#ffAlt')){const q=$('#ffQ').value.trim();closeFind();$('#txt').value=q;updateSend();$('#txt').focus();return}
   const b=e.target.closest('[data-fi]');if(!b)return;const f=FF.rows[+b.dataset.fi];if(!f)return;
+  const back={q:$('#ffQ').value,top:$('#ffList').scrollTop};
   closeFind();const it=ffItem(f);
-  openReview({mode:'new',meal:{name:mealAt(),hall:'',items:[it],tot:{k:it.k,p:it.p,c:it.c,f:it.f}}})});
+  openReview({mode:'new',meal:{name:mealAt(),hall:'',items:[it],tot:{k:it.k,p:it.p,c:it.c,f:it.f}}});
+  if(state.draft)state.draft.fromFind=back});
+// back to the same search, same results, same scroll
+function reopenFind(back){
+  $('#ffQ').value=back.q;$('#ffind').hidden=false;renderFind();
+  requestAnimationFrame(()=>{$('#ffList').scrollTop=back.top||0});
+}
 $('#ffClose').addEventListener('click',closeFind);
 $('#ffind').addEventListener('click',e=>{if(e.target.id==='ffind')closeFind()});
 $('#txt').addEventListener('input',updateSend);
