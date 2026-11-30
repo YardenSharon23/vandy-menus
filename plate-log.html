@@ -1601,7 +1601,6 @@ header.appbar .iconbtn svg{width:18px;height:18px}
 #notice{z-index:14}   /* above Settings when reopened from there */
 #pRec .rnote{margin:8px 2px 0;font-size:.74rem;line-height:1.4;color:var(--muted)}
 #pRec .rnote[hidden]{display:none}
-.beerrow.locked{opacity:.55}
 .setabout{display:block;margin:6px auto 0;border:0;background:none;color:var(--faint);font-size:.76rem;font-weight:600;padding:8px}
 /* "Using these": the same quiet green check as "Using suggested", no pill */
 #pRec #pUse.used{background:none!important;padding:6px 0;display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:600;color:rgba(61,220,132,.8);opacity:1}
@@ -2159,7 +2158,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
     <h2 id="ntTitle">Before you start</h2>
     <ul class="ntlist">
       <li><b>Estimates, not medical advice.</b><span>Calories and macros from menus, photos and Coach are best guesses. Don’t use them for insulin or medication doses.</span></li>
-      <li><b>For adults.</b><span>Plate Log is for people 18 and older. Room for beer is only for 21 and over.</span></li>
+      <li><b>For adults.</b><span>Plate Log is for people 18 and older.</span></li>
       <li><b>Your photos and notes go to AI.</b><span>Claude reads them to estimate what you ate. Photos aren’t saved.</span></li>
       <li><b>Food feeling stressful?</b><span>You can turn off calorie tracking any time with Food finder mode in Settings. Talking to someone helps: Vanderbilt’s University Counseling Center, Student Health, or ANAD (anad.org). In a crisis, call or text 988.</span></li>
     </ul>
@@ -2462,9 +2461,7 @@ function entries(){return ((state.logs[logId()]||{}).entries)||[]}
 // Planned beer for today: {n: how many (halves allowed), per: calories each}; null when none.
 // Room for beer can be turned off in settings: the button, arc and row disappear and nothing is set aside
 // (a saved plan is kept, so turning it back on brings it back).
-// Room for beer is for adults 21+: it stays off until the profile's age says so.
-const age21=()=>+(((state.settings&&state.settings.profile)||{}).age)>=21;
-const beerOn=()=>age21()&&!(state.settings&&state.settings.beer===false);
+const beerOn=()=>!(state.settings&&state.settings.beer===false);
 function planBeer(){if(!beerOn())return null;const b=(state.logs[logId()]||{}).beer;return b&&+b.n>0&&+b.per>0?{n:+b.n,per:+b.per}:null}
 function beerK(){const b=planBeer();return b?Math.round(b.n*b.per):0}
 const fmtBeer=n=>Number.isInteger(n)?String(n):n.toFixed(1).replace(/\.0$/,'');
@@ -2837,7 +2834,7 @@ function openSettings(){const G=goals();dirDraft=goalDir();renderDir();for(const
   const P=(state.settings&&state.settings.profile)||{};profDraft={sex:P.sex||'',act:P.act||'',goalSet:!!(state.settings&&state.settings.dir)};$('#pRec').classList.remove('shown','reveal');
   $('#page').value=P.age||'';$('#pft').value=P.ft||'';$('#pin').value=P.ft?(P.in||0):'';$('#plb').value=P.lb||'';
   renderRec();setTab('t');
-  $('#gprefs').value=prefs();$('#gfinder').checked=finderOn();$('#gbeer').checked=beerOn();syncBeerRow();$('#goalForm').classList.toggle('finder',finderOn());$('#settings').hidden=false}
+  $('#gprefs').value=prefs();$('#gfinder').checked=finderOn();$('#gbeer').checked=beerOn();$('#goalForm').classList.toggle('finder',finderOn());$('#settings').hidden=false}
 // Turning food finder mode on/off changes a lot at once (tabs, targets, beer row). Instead of everything snapping:
 // the content fades out, the change happens while it's invisible, the card eases to its new height, content fades back.
 let morphT=null;
@@ -3713,7 +3710,7 @@ WHAT THEY'LL ASK, AND HOW
 - Calories left / can I fit X: give the number left; say yes or no for X and by how much.
 - Is X good / healthy / should I get X: yes or no for their goal in one line, with its cal and protein if known, then one better swap if there is one.
 - How am I doing / my week: one-line verdict using WEEK SO FAR and the streak, then one specific thing to change.
-- Going out / drinking: only if PROFILE says they are 21 or older: how many calories that leaves for food, and one light, high-protein pick. If they're under 21 or their age isn't set, don't plan drinks; help with the food side only.
+- Going out / drinking: how many calories that leaves for food, and one light, high-protein pick.
 - Is a place open / hours: answer from PLACES only.
 - Targets: if PROFILE is filled in, give the suggested targets and put them in "goals". If not, ask only for what's missing (sex, age, height, weight, activity, goal) in one line.
 - They tell you what they like, dislike, or a diet (vegetarian, halal, allergy): confirm in a few words and return the FULL updated "prefs" (one or two short sentences merging old and new). Otherwise "prefs" is null.
@@ -3775,7 +3772,7 @@ function chatSendVis(){$('#chatForm').classList.toggle('has',!!$('#chatIn').valu
 $('#chatIn').addEventListener('input',chatSendVis);$('#chatForm').addEventListener('submit',()=>setTimeout(chatSendVis,0));
 $('#goalForm').addEventListener('submit',async e=>{
   e.preventDefault();const g={};for(const k of ['k','p','c','f']){const v=r1($('#g'+k).value);if(v>0)g[k]=v}
-  const fin=$('#gfinder').checked,beer=$('#gbeer').checked&&readProf().age>=21;state.settings={...(state.settings||{}),finder:fin,beer};applyFinder();renderToday();
+  const fin=$('#gfinder').checked,beer=$('#gbeer').checked;state.settings={...(state.settings||{}),finder:fin,beer};applyFinder();renderToday();
   const pf=readProf(),profile={};for(const k of ['sex','act','age','ft','in','lb'])if(pf[k])profile[k]=pf[k];
   const safe=safeGoals(g,pf,dirDraft);Object.assign(g,safe.g);if(safe.note)setTimeout(()=>sys(safe.note+'.'),400);
   try{await saveSettingsPatch({goals:g,dir:safe.dir,finder:fin,beer,profile,prefs:$('#gprefs').value.trim().slice(0,600)});closeSettings()}catch(err){closeSettings();sys(err&&err.code==='no_store'?'Targets save when this page is open in Claude.':"Couldn't save targets. Try again.")}
@@ -3882,13 +3879,7 @@ $('#ntOk').addEventListener('click',closeNotice);
 $('#aboutBtn').addEventListener('click',openNotice);
 $('#notice').addEventListener('click',e=>{if(e.target.id==='notice')closeNotice()});
 setTimeout(maybeNotice,900);
-// Settings: Room for beer only unlocks once the age in Personal info is 21+
-function syncBeerRow(){
-  const ok=readProf().age>=21,cb=$('#gbeer'),row=cb.closest('.beerrow');
-  cb.disabled=!ok;if(!ok)cb.checked=false;row.classList.toggle('locked',!ok);
-  $('#gbeerSub').textContent=ok?'Set aside calories for drinks later':'For 21 and over. Add your age in Personal info.';
-}
-$('#page').addEventListener('input',syncBeerRow);
+
 
 /* ---------- Find your food: a built-in list of about 12.7k foods (USDA FoodData Central: FNDDS + SR Legacy, which
    includes many chain items). Loaded once, on first open, then searched on the device: free and instant.
