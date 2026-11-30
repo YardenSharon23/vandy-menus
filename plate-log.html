@@ -1591,6 +1591,18 @@ header.appbar .iconbtn svg{width:18px;height:18px}
 .ff .ffmore button{border:0;background:none;padding:4px 2px;color:var(--blue-2);font:inherit;font-weight:600}
 #ffList.mswap{animation:mswap .3s var(--spring) both}
 #reviewForm .iln .am{font-size:.78rem;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+/* ===== Before you start: Quick add's hairline rows, a bold line and a quiet sentence each ===== */
+.nt .ntlist{list-style:none;margin:-4px 0 0;padding:0;display:flex;flex-direction:column}
+.nt .ntlist li{display:flex;flex-direction:column;gap:4px;padding:13px 2px;border-top:1px solid var(--line)}
+.nt .ntlist li:first-child{border-top:0;padding-top:2px}
+.nt .ntlist b{font-size:.93rem;font-weight:600;color:var(--ink)}
+.nt .ntlist span{font-size:.8rem;line-height:1.45;color:var(--muted)}
+.nt .actions .btn{width:100%}
+#notice{z-index:14}   /* above Settings when reopened from there */
+#pRec .rnote{margin:8px 2px 0;font-size:.74rem;line-height:1.4;color:var(--muted)}
+#pRec .rnote[hidden]{display:none}
+.beerrow.locked{opacity:.55}
+.setabout{display:block;margin:6px auto 0;border:0;background:none;color:var(--faint);font-size:.76rem;font-weight:600;padding:8px}
 /* "Using these": the same quiet green check as "Using suggested", no pill */
 #pRec #pUse.used{background:none!important;padding:6px 0;display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:600;color:rgba(61,220,132,.8);opacity:1}
 #pRec #pUse.used .sn{position:static;display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:rgba(61,220,132,.85);color:#05230f}
@@ -2141,6 +2153,20 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
   </div>
 </div>
 
+<!-- One-time note on first open: what the numbers are, who it's for, and where to get support. Reopen from Settings. -->
+<div class="scrim" id="notice" hidden>
+  <div class="sheet nt" role="dialog" aria-modal="true" aria-labelledby="ntTitle">
+    <h2 id="ntTitle">Before you start</h2>
+    <ul class="ntlist">
+      <li><b>Estimates, not medical advice.</b><span>Calories and macros from menus, photos and Coach are best guesses. Don’t use them for insulin or medication doses.</span></li>
+      <li><b>For adults.</b><span>Plate Log is for people 18 and older. Room for beer is only for 21 and over.</span></li>
+      <li><b>Your photos and notes go to AI.</b><span>Claude reads them to estimate what you ate. Photos aren’t saved.</span></li>
+      <li><b>Food feeling stressful?</b><span>You can turn off calorie tracking any time with Food finder mode in Settings. Talking to someone helps: Vanderbilt’s University Counseling Center, Student Health, or ANAD (anad.org). In a crisis, call or text 988.</span></li>
+    </ul>
+    <div class="actions"><button type="button" class="btn primary" id="ntOk">Got it</button></div>
+  </div>
+</div>
+
 <div class="scrim" id="review" hidden>
   <!-- Layout: title + place on one line, a slim meal switch, the totals as the hero (tap any number to type over it),
        then the foods as hairline rows with the serving stepper right on each row. No boxed fields, no helper text. -->
@@ -2204,7 +2230,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
           </div>
           <div class="pgrid">
           <!-- three equal tiles: small label on top, the value with its unit underneath -->
-          <label class="ptile"><span class="pl">Age</span><span class="pv"><input type="number" inputmode="numeric" min="13" max="99" id="page" placeholder="18" aria-label="Age"><em>yrs</em></span></label>
+          <label class="ptile"><span class="pl">Age</span><span class="pv"><input type="number" inputmode="numeric" min="18" max="99" id="page" placeholder="19" aria-label="Age"><em>yrs</em></span></label>
           <label class="ptile"><span class="pl">Height</span><span class="pv"><input type="number" inputmode="numeric" min="3" max="7" id="pft" placeholder="5" aria-label="Height, feet"><em>ft</em><input type="number" inputmode="numeric" min="0" max="11" id="pin" placeholder="7" aria-label="Height, inches"><em>in</em></span></label>
           <label class="ptile"><span class="pl">Weight</span><span class="pv"><input type="number" inputmode="decimal" min="70" max="500" id="plb" placeholder="160" aria-label="Weight in pounds"><em>lb</em></span></label>
           </div>
@@ -2238,7 +2264,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
       <input type="checkbox" id="gfinder"><i aria-hidden="true"></i>
     </label>
     <label class="toggle modecard beerrow" for="gbeer">
-      <span><b>Room for beer</b><small>Set aside calories for drinks later</small></span>
+      <span><b>Room for beer</b><small id="gbeerSub">Set aside calories for drinks later</small></span>
       <input type="checkbox" id="gbeer"><i aria-hidden="true"></i>
     </label>
     <div class="trackonly">
@@ -2257,6 +2283,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
       <button type="button" class="btn ghost" id="closeSettings">Cancel</button>
       <button type="submit" class="btn primary">Save</button>
     </div>
+    <button type="button" class="setabout" id="aboutBtn">About these numbers &amp; support</button>
   </form>
 </div>
 
@@ -2435,7 +2462,9 @@ function entries(){return ((state.logs[logId()]||{}).entries)||[]}
 // Planned beer for today: {n: how many (halves allowed), per: calories each}; null when none.
 // Room for beer can be turned off in settings: the button, arc and row disappear and nothing is set aside
 // (a saved plan is kept, so turning it back on brings it back).
-const beerOn=()=>!(state.settings&&state.settings.beer===false);
+// Room for beer is for adults 21+: it stays off until the profile's age says so.
+const age21=()=>+(((state.settings&&state.settings.profile)||{}).age)>=21;
+const beerOn=()=>age21()&&!(state.settings&&state.settings.beer===false);
 function planBeer(){if(!beerOn())return null;const b=(state.logs[logId()]||{}).beer;return b&&+b.n>0&&+b.per>0?{n:+b.n,per:+b.per}:null}
 function beerK(){const b=planBeer();return b?Math.round(b.n*b.per):0}
 const fmtBeer=n=>Number.isInteger(n)?String(n):n.toFixed(1).replace(/\.0$/,'');
@@ -2709,14 +2738,27 @@ $('#gdir').addEventListener('click',e=>{const b=e.target.closest('[data-dir]');i
 let profDraft={};
 const ACT={s:1.2,l:1.375,a:1.55,v:1.725};
 function readProf(){return {sex:profDraft.sex||'',act:profDraft.act||'',age:+$('#page').value||0,ft:+$('#pft').value||0,in:+$('#pin').value||0,lb:+$('#plb').value||0}}
+// Safety limits on every daily target, wherever it comes from (suggested, typed, or set by Coach):
+// never under 1200 cal (women) / 1500 cal (men, or sex not given), and no weight-loss target below a BMI of 18.5.
+const calFloor=sex=>sex==='f'?1200:1500;
+function bmiOf(p){const kg=(+p.lb||0)*.4536,m=((+p.ft||0)*12+(+p.in||0))*.0254;return kg>0&&m>0?kg/(m*m):0}
+const underweight=p=>{const b=bmiOf(p);return b>0&&b<18.5};
+function safeGoals(g,p,dir){
+  const out={...g},note=[];const floor=calFloor(p&&p.sex);
+  if(out.k>0&&out.k<floor){out.k=floor;note.push(`Daily calories stay at ${floor} or more`)}
+  let d=dir;if(d==='lose'&&p&&underweight(p)){d='maintain';note.push('Losing weight isn’t suggested at your current weight')}
+  return {g:out,dir:d,note:note.join('. ')};
+}
 function recommend(p,dir){
-  if(!(p.age>=13&&p.ft>=3&&p.lb>=70&&p.sex&&p.act))return null;
+  if(!(p.age>=18&&p.ft>=3&&p.lb>=70&&p.sex&&p.act))return null;
   const kg=p.lb*.4536,cm=(p.ft*12+p.in)*2.54;
   const bmr=10*kg+6.25*cm-5*p.age+(p.sex==='f'?-161:5),tdee=bmr*ACT[p.act];
+  const lean=dir==='lose'&&underweight(p);if(lean)dir='maintain';   // no deficit for an underweight body
   let k=dir==='lose'?tdee-Math.min(500,tdee*.2):dir==='gain'?tdee+300:tdee;k=Math.round(k/10)*10;
+  const floor=calFloor(p.sex),floored=k<floor;if(floored)k=floor;
   const pr=Math.round(p.lb*{lose:1,maintain:.85,gain:.9}[dir||'maintain']/5)*5,f=Math.round(k*.25/9/5)*5;
   const c=Math.max(0,Math.round((k-pr*4-f*9)/4/5)*5);
-  return {k,p:pr,c,f,tdee:Math.round(tdee/10)*10};
+  return {k,p:pr,c,f,tdee:Math.round(tdee/10)*10,note:lean?'Losing weight isn’t suggested at your current weight, so these are for keeping it steady.':floored?`Set to ${floor} calories, the lowest this app suggests.`:''};
 }
 function renderRec(){
   const p=readProf(),r=recommend(p,dirDraft);
@@ -2726,7 +2768,7 @@ function renderRec(){
   // Steps: 1 About you · 2 Activity · 3 Goal. Each checks off when complete; the first unfinished one is "current"
   // (blue, full strength) and the ones after it wait a little dimmer, so the screen reads as a short checklist.
   const steps=[...document.querySelectorAll('#stPersonal .pgrp:not(#pRec)')];
-  const done=[!!(p.sex&&p.age>=13&&p.ft>=3&&p.lb>=70),!!p.act,!!profDraft.goalSet];
+  const done=[!!(p.sex&&p.age>=18&&p.ft>=3&&p.lb>=70),!!p.act,!!profDraft.goalSet];
   const cur=done.indexOf(false);
   if(!profDraft.goalSet)for(const b of document.querySelectorAll('#gdir [data-dir]'))b.setAttribute('aria-pressed','false');   // nothing pre-picked
   steps.forEach((s,i)=>{
@@ -2740,6 +2782,7 @@ function renderRec(){
   if(!box.children.length)box.innerHTML=`<div class="rhead"><span class="sect">Suggested daily targets</span><button type="button" id="pUse">Use these</button></div>
     <div class="rvtot rsug"><div class="kc"><b id="rk">0</b><span>calories</span></div><div><b id="rp">0</b><span><i class="dp"></i>protein</span></div><div><b id="rc">0</b><span><i class="dc"></i>carbs</span></div><div><b id="rf">0</b><span><i class="df"></i>fat</span></div></div>`;
   box.hidden=false;
+  {let n=$('#rnote');if(!n){box.insertAdjacentHTML('beforeend','<p class="rnote" id="rnote"></p>');n=$('#rnote')}n.textContent=(r&&r.note)||'';n.hidden=!(r&&r.note)}
   const was=box.classList.contains('shown'),ready=!!r&&done.every(Boolean);   // only after all three steps are checked
   box.classList.toggle('shown',ready);box.setAttribute('aria-hidden',String(!ready));
   if(ready){
@@ -2794,7 +2837,7 @@ function openSettings(){const G=goals();dirDraft=goalDir();renderDir();for(const
   const P=(state.settings&&state.settings.profile)||{};profDraft={sex:P.sex||'',act:P.act||'',goalSet:!!(state.settings&&state.settings.dir)};$('#pRec').classList.remove('shown','reveal');
   $('#page').value=P.age||'';$('#pft').value=P.ft||'';$('#pin').value=P.ft?(P.in||0):'';$('#plb').value=P.lb||'';
   renderRec();setTab('t');
-  $('#gprefs').value=prefs();$('#gfinder').checked=finderOn();$('#gbeer').checked=beerOn();$('#goalForm').classList.toggle('finder',finderOn());$('#settings').hidden=false}
+  $('#gprefs').value=prefs();$('#gfinder').checked=finderOn();$('#gbeer').checked=beerOn();syncBeerRow();$('#goalForm').classList.toggle('finder',finderOn());$('#settings').hidden=false}
 // Turning food finder mode on/off changes a lot at once (tabs, targets, beer row). Instead of everything snapping:
 // the content fades out, the change happens while it's invisible, the card eases to its new height, content fades back.
 let morphT=null;
@@ -3670,11 +3713,13 @@ WHAT THEY'LL ASK, AND HOW
 - Calories left / can I fit X: give the number left; say yes or no for X and by how much.
 - Is X good / healthy / should I get X: yes or no for their goal in one line, with its cal and protein if known, then one better swap if there is one.
 - How am I doing / my week: one-line verdict using WEEK SO FAR and the streak, then one specific thing to change.
-- Going out / drinking: how many calories that leaves for food, and one light, high-protein pick.
+- Going out / drinking: only if PROFILE says they are 21 or older: how many calories that leaves for food, and one light, high-protein pick. If they're under 21 or their age isn't set, don't plan drinks; help with the food side only.
 - Is a place open / hours: answer from PLACES only.
 - Targets: if PROFILE is filled in, give the suggested targets and put them in "goals". If not, ask only for what's missing (sex, age, height, weight, activity, goal) in one line.
 - They tell you what they like, dislike, or a diet (vegetarian, halal, allergy): confirm in a few words and return the FULL updated "prefs" (one or two short sentences merging old and new). Otherwise "prefs" is null.
 - You can't log food here; if they try, say to use the camera or the box on the Track tab.
+- Never suggest eating under 1200 calories a day (women) or 1500 (men), skipping meals, fasting, or losing more than about 1 lb a week, and never put targets below those in "goals". Never suggest losing weight to someone underweight.
+- Never help with insulin or medication doses; say this app's numbers are estimates and to ask their care team.
 - Medical conditions, pregnancy, or signs of disordered eating: one kind line pointing to Vanderbilt's campus dietitian or Student Health. Nothing else.
 - Anything off-topic: one short line steering back to food.
 
@@ -3703,13 +3748,16 @@ async function chatSend(text){
     const g=res&&res.goals;
     if(g&&typeof g==='object'){
       const clean={};for(const k of ['k','p','c','f'])if(+g[k]>0)clean[k]=Math.round(+g[k]);
+      {const P=(state.settings&&state.settings.profile)||{},fl=calFloor(P.sex);if(clean.k&&clean.k<fl)clean.k=fl}   // shown already at the floor
       if(Object.keys(clean).length){
         const b=document.createElement('button');b.type='button';b.className='apply';
         b.textContent='Set as my targets: '+[clean.k&&`${fmt(clean.k)} cal`,clean.p&&`${clean.p} g protein`,clean.c&&`${clean.c} g carbs`,clean.f&&`${clean.f} g fat`].filter(Boolean).join(' · ');
         b.addEventListener('click',async()=>{
           b.disabled=true;
-          try{const dir=['lose','maintain','gain'].includes(g.dir)?g.dir:null;
-            await saveSettingsPatch({goals:{...((state.settings&&state.settings.goals)||{}),...clean},...(dir?{dir}:{})});b.textContent='Targets saved ✓'}
+          try{const P=(state.settings&&state.settings.profile)||{};
+            const safe=safeGoals(clean,P,['lose','maintain','gain'].includes(g.dir)?g.dir:null);const dir=safe.dir;
+            await saveSettingsPatch({goals:{...((state.settings&&state.settings.goals)||{}),...safe.g},...(dir?{dir}:{})});
+            b.textContent=safe.note?`Targets saved ✓ (${safe.note.toLowerCase()})`:'Targets saved ✓'}
           catch(e){b.disabled=false;b.textContent=e&&e.code==='no_store'?'Open this page in Claude to save targets':"Couldn't save. Tap to try again"}
         });
         wait.append(b);
@@ -3727,9 +3775,10 @@ function chatSendVis(){$('#chatForm').classList.toggle('has',!!$('#chatIn').valu
 $('#chatIn').addEventListener('input',chatSendVis);$('#chatForm').addEventListener('submit',()=>setTimeout(chatSendVis,0));
 $('#goalForm').addEventListener('submit',async e=>{
   e.preventDefault();const g={};for(const k of ['k','p','c','f']){const v=r1($('#g'+k).value);if(v>0)g[k]=v}
-  const fin=$('#gfinder').checked,beer=$('#gbeer').checked;state.settings={...(state.settings||{}),finder:fin,beer};applyFinder();renderToday();
+  const fin=$('#gfinder').checked,beer=$('#gbeer').checked&&readProf().age>=21;state.settings={...(state.settings||{}),finder:fin,beer};applyFinder();renderToday();
   const pf=readProf(),profile={};for(const k of ['sex','act','age','ft','in','lb'])if(pf[k])profile[k]=pf[k];
-  try{await saveSettingsPatch({goals:g,dir:dirDraft,finder:fin,beer,profile,prefs:$('#gprefs').value.trim().slice(0,600)});closeSettings()}catch(err){closeSettings();sys(err&&err.code==='no_store'?'Targets save when this page is open in Claude.':"Couldn't save targets. Try again.")}
+  const safe=safeGoals(g,pf,dirDraft);Object.assign(g,safe.g);if(safe.note)setTimeout(()=>sys(safe.note+'.'),400);
+  try{await saveSettingsPatch({goals:g,dir:safe.dir,finder:fin,beer,profile,prefs:$('#gprefs').value.trim().slice(0,600)});closeSettings()}catch(err){closeSettings();sys(err&&err.code==='no_store'?'Targets save when this page is open in Claude.':"Couldn't save targets. Try again.")}
 });
 
 /* ---------- storage ---------- */
@@ -3823,6 +3872,23 @@ $('#qkList').addEventListener('click',e=>{const b=e.target.closest('[data-qi]');
   openReview({mode:'new',meal:{name:mealAt(),hall:r.hall,items:[it],tot:{k:it.k*it.sv,p:it.p*it.sv,c:it.c*it.sv,f:it.f*it.sv}}})});
 $('#qkClose').addEventListener('click',()=>{$('#quick').hidden=true});
 $('#quick').addEventListener('click',e=>{if(e.target.id==='quick')$('#quick').hidden=true});
+// Before you start: shown once per device (and remembered with your settings when they can be saved)
+const NOTICE_KEY='noticeOk1';
+function openNotice(){const n=$('#notice');if(n)n.hidden=false}
+function closeNotice(){$('#notice').hidden=true;LS.set(NOTICE_KEY,true);
+  if(!(state.settings&&state.settings.noticeOk))saveSettingsPatch({noticeOk:1}).then(()=>{state.settings={...(state.settings||{}),noticeOk:1}}).catch(()=>{})}
+function maybeNotice(){if(!LS.get(NOTICE_KEY,false)&&!(state.settings&&state.settings.noticeOk))openNotice()}
+$('#ntOk').addEventListener('click',closeNotice);
+$('#aboutBtn').addEventListener('click',openNotice);
+$('#notice').addEventListener('click',e=>{if(e.target.id==='notice')closeNotice()});
+setTimeout(maybeNotice,900);
+// Settings: Room for beer only unlocks once the age in Personal info is 21+
+function syncBeerRow(){
+  const ok=readProf().age>=21,cb=$('#gbeer'),row=cb.closest('.beerrow');
+  cb.disabled=!ok;if(!ok)cb.checked=false;row.classList.toggle('locked',!ok);
+  $('#gbeerSub').textContent=ok?'Set aside calories for drinks later':'For 21 and over. Add your age in Personal info.';
+}
+$('#page').addEventListener('input',syncBeerRow);
 
 /* ---------- Find your food: a built-in list of about 12.7k foods (USDA FoodData Central: FNDDS + SR Legacy, which
    includes many chain items). Loaded once, on first open, then searched on the device: free and instant.
