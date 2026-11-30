@@ -2967,14 +2967,29 @@ function status(u,now=new Date()){
     const t=tshort(rs[0].o);return {open:false,wait:i*1440+rs[0].s-m,label:i===0?'Opens '+t:i===1?'Tomorrow '+t:'Opens '+DAYS[(d+i)%7].slice(0,3)+' '+t}}}
   return {open:false,wait:1e9,label:'Closed this week'};
 }
-// Hours are fetched once when the app starts (and again only if that failed), so the panel opens
-// already filled in and the slide-up animation never has its contents swapped mid-way.
-let hoursLoading=null;
+// Hours load when the app starts, then stay live: when the morning refresh writes new hours,
+// an app that's been open all along picks them up too (and redraws Find if it's showing).
+let hoursLoading=null,hoursWatch=null;
 function loadHours(){
   if(hoursData||!db)return Promise.resolve(hoursData);
-  if(!hoursLoading)hoursLoading=db.doc('menus/hours').get().then(s=>{if(s.exists)hoursData=s.data();renderQuip();return hoursData}).catch(()=>null).finally(()=>{hoursLoading=null});
+  if(!hoursLoading)hoursLoading=new Promise(res=>{
+    let first=true;const done=v=>{if(first){first=false;hoursLoading=null;res(v)}};
+    try{if(hoursWatch)hoursWatch();
+      hoursWatch=db.doc('menus/hours').onSnapshot(s=>{
+        const was=!first&&hoursData;if(s.exists)hoursData=s.data();renderQuip();
+        if(was&&curPage===1)renderEat();done(hoursData)},
+        ()=>{hoursWatch=null;done(null)})}catch(e){done(null)}
+    setTimeout(()=>done(hoursData),10000);
+  });
   return hoursLoading;
 }
+// Coming back to an app left open 30+ minutes: reload today's menus (a new day is handled by rollDay).
+let menusAt=Date.now();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!db||Date.now()-menusAt<30*60e3)return;
+  menusAt=Date.now();loadEatMenus().catch(()=>{});
+  if(!hoursWatch){hoursData=null;loadHours()}
+});
 /* ---------- Eat page ---------- */
 // Menus for every dining hall today, loaded once in the background so the page opens instantly.
 const DINING=[1,2,3,11,20,21,19];
