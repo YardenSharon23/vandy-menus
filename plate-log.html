@@ -2957,8 +2957,25 @@ let hoursData=null,hrOpen=null,hrTimer=null;
 const mins=s=>{const m=/(\d+):(\d+)\s*(AM|PM)/i.exec(s||'');if(!m)return null;let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;return h*60+ +m[2]};
 const tshort=s=>String(s||'').replace(':00','').replace(/\s*(AM|PM)/i,(_,a)=>' '+a.toUpperCase());
 const shortName=n=>n==='E. Bronson Ingram Dining Center'?'EBI':String(n).replace(/^The /,'').replace(/ Dining Center$| Dining$/,'');
-function ranges(u,dayIx){return ((u.days||{})[DAYS[dayIx]]||[]).map(r=>{const s=mins(r.o),e0=mins(r.c);if(s==null||e0==null)return null;return {s,e:e0<=s?e0+1440:e0,o:r.o,c:r.c}}).filter(Boolean)}
+function ranges0(u,dayIx){return ((u.days||{})[DAYS[dayIx]]||[]).map(r=>{const s=mins(r.o),e0=mins(r.c);if(s==null||e0==null)return null;return {s,e:e0<=s?e0+1440:e0,o:r.o,c:r.c}}).filter(Boolean)}
+// NetNutrition sometimes lists a hall as closed all week while still posting its menus (Commons, Nov 2026).
+// Then today's menu wins: each meal on it gets the usual meal window, and the place says "Hours not listed".
+const MEAL_HM={Breakfast:['7:00 AM','10:30 AM'],Lunch:['11:00 AM','2:30 PM'],Dinner:['5:00 PM','8:30 PM']};
+function noHours(u){for(let i=0;i<7;i++)if(ranges0(u,i).length)return false;return true}
+function menuMeals(id){const all=(typeof eat!=='undefined'&&eat.menus[id])||[];const s=new Set();for(const i of all)if(MEAL_HM[i.meal])s.add(i.meal);if(all.some(i=>i.meal==='Brunch'))s.add('Breakfast').add('Lunch');return [...s]}
+function ranges(u,dayIx){
+  const rs=ranges0(u,dayIx);if(rs.length||dayIx!==new Date().getDay()||!noHours(u))return rs;
+  return menuMeals(u.id).map(m=>{const [o,c]=MEAL_HM[m];return {s:mins(o),e:mins(c),o,c,est:true}}).sort((a,b)=>a.s-b.s);
+}
 function status(u,now=new Date()){
+  const st=status0(u,now);
+  const meals=noHours(u)?menuMeals(u.id):[];if(!meals.length)return st;
+  // which meal on today's menu is now (or next), named instead of an exact time we don't have
+  const m=now.getHours()*60+now.getMinutes();
+  const cur=meals.find(x=>m>=mins(MEAL_HM[x][0])&&m<mins(MEAL_HM[x][1])),next=meals.filter(x=>mins(MEAL_HM[x][0])>m).sort((a,b)=>mins(MEAL_HM[a][0])-mins(MEAL_HM[b][0]))[0];
+  return {...st,est:true,label:cur?`${cur} menu posted`:next?`${next} menu posted`:'Hours not listed'};
+}
+function status0(u,now){
   const d=now.getDay(),m=now.getHours()*60+now.getMinutes();
   // wait = minutes until it closes (open) or opens (closed), used for sorting
   for(const r of ranges(u,(d+6)%7))if(r.e>1440&&m<r.e-1440)return {open:true,soon:r.e-1440-m<=30,wait:r.e-1440-m,label:'Until '+tshort(r.c)};
