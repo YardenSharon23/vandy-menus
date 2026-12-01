@@ -575,6 +575,7 @@ html.finder .irow .n,html.finder .prow .n{display:none}
 .pbody .ilist{background:transparent;padding:0}
 .pweek{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;padding:2px 14px 12px 32px;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .noserve{font-size:.86rem;color:var(--muted);padding:4px 10px 8px}
+.pbody .mhint.carried{display:block;padding:2px 10px 8px;font-size:.74rem;color:var(--faint)}
 .noservebtns{display:flex;flex-wrap:wrap;gap:4px;margin:2px -10px 0}
 .pweek .td{color:var(--ink);font-weight:600}
 /* Three levels: section headings ("Open now", "Munchies & cafés", "Closed") are small caps labels with no card;
@@ -2963,7 +2964,8 @@ function ranges0(u,dayIx){return ((u.days||{})[DAYS[dayIx]]||[]).map(r=>{const s
 const MEAL_HM={Breakfast:['7:00 AM','10:30 AM'],Lunch:['11:00 AM','2:30 PM'],Dinner:['5:00 PM','8:30 PM']};
 function menuMeals(id){const all=(typeof eat!=='undefined'&&eat.menus[id])||[];const s=new Set();for(const i of all)if(MEAL_HM[i.meal])s.add(i.meal);if(all.some(i=>i.meal==='Brunch'))s.add('Breakfast').add('Lunch');return [...s]}
 function ranges(u,dayIx){
-  const rs=ranges0(u,dayIx);if(dayIx!==new Date().getDay())return rs;
+  // only a menu posted for today says it's open; a reused older menu doesn't
+  const rs=ranges0(u,dayIx);if(dayIx!==new Date().getDay()||(typeof eat!=='undefined'&&eat.carried[u.id]))return rs;
   for(const m of menuMeals(u.id)){const [o,c]=MEAL_HM[m],s=mins(o),e=mins(c);
     if(!rs.some(r=>r.s<e&&r.e>s))rs.push({s,e,o,c,fromMenu:true})}
   return rs.sort((a,b)=>a.s-b.s);
@@ -3007,11 +3009,12 @@ document.addEventListener('visibilitychange',()=>{
 const DINING=[1,2,3,11,20,21,19];
 // Cafés that post menus on NetNutrition (VandyBlenz, Wasabi, Holy Smokes and the Munchies don't).
 const CAFES=[4,22,17];const MENU_UNITS=[...DINING,...CAFES];
-const eat={menus:{},loaded:false,meal:null,q:'',chips:new Set(['open']),open:null,showClosed:false,showExtras:{}};
+const eat={menus:{},carried:{},loaded:false,meal:null,q:'',chips:new Set(['open']),open:null,showClosed:false,showExtras:{}};
 async function loadEatMenus(){
   if(!db)return;
   const lists=await Promise.all(MENU_UNITS.map(id=>menuFor(id).catch(()=>[])));
-  MENU_UNITS.forEach((id,i)=>{eat.menus[id]=lists[i]});eat.loaded=true;renderQuip();
+  // carried = nothing posted today, so this is the last menu the place posted (from that date)
+  MENU_UNITS.forEach((id,i)=>{eat.menus[id]=lists[i];eat.carried[id]=lists[i].carriedFrom||null});eat.loaded=true;renderQuip();
   if(curPage===1)renderEat();
 }
 // What kind of thing an item is, from Vanderbilt's station names.
@@ -3315,13 +3318,15 @@ function placeRow(u,st){
       const servesThis=served.includes(meal)||(meal!=='Dinner'&&served.includes('Brunch'));
       const other=served.filter(m=>m!==meal&&['Breakfast','Brunch','Lunch','Dinner'].includes(m));
       // No menu posted at all (West End Bagel some weeks): say so plainly, and offer to log by describing it.
-      const noMenu=!served.length
+      const noMenu=!(eat.menus[u.id]||[]).length
         ?`<div class="noserve">${esc(shortName(u.name))} hasn't posted a menu on NetNutrition today.
           <div class="noservebtns">${logAtBtn(u)}</div></div>`:'';
       const notServed=noMenu||(!servesThis&&!mains.length
         ?`<div class="noserve">${esc(shortName(u.name))} doesn't serve ${meal.toLowerCase()} today.${other.length?` It serves ${other.map(m=>m.toLowerCase()).join(' and ')}.`:''}
           ${other.length?`<div class="noservebtns">${other.map(m=>`<button type="button" class="sidestoggle" data-seemeal="${m==='Brunch'?'Lunch':m}">See ${m.toLowerCase()} menu</button>`).join('')}</div>`:''}</div>`:'');
-      body=`<div class="pbody">${notServed||(mains.length||sides.length?`<div class="ilist">${mains.map(i=>itemRow(i,false)).join('')}
+      const cf=eat.carried[u.id];
+      const carriedNote=cf&&!noMenu?`<div class="mhint carried">Nothing new posted, so this is its menu from ${new Date(cf+'T12:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}</div>`:'';
+      body=`<div class="pbody">${carriedNote}${notServed||(mains.length||sides.length?`<div class="ilist">${mains.map(i=>itemRow(i,false)).join('')}
         ${sides.length?`<button type="button" class="sidestoggle" data-sides="${u.id}" aria-expanded="${showS}">${showS?'− Hide sides':`+ Show ${sides.length} side${sides.length===1?'':'s'}`}</button>`:''}
         ${showS?`<div class="sides">${sides.map(i=>itemRow(i,false)).join('')}</div>`:''}</div>`
         :`<div class="pickempty">No ${meal.toLowerCase()} menu posted here today.</div>`)}</div>`;
@@ -4195,7 +4200,8 @@ async function menuFor(hallId){
   if(hallId===state.hall&&state.menu)data=state.menu;
   else{try{const s=await db.doc(`menus/${state.date}__${hallId}`).get();data=s.exists?s.data():null}catch(e){data=null}}
   if(!data)return[];
-  const out=[];let i=0;for(const m of data.meals)for(const it of m.items)out.push({...it,meal:m.meal,id:'i'+(i++)});return out;
+  const out=[];let i=0;for(const m of data.meals)for(const it of m.items)out.push({...it,meal:m.meal,id:'i'+(i++)});
+  if(data.carriedFrom)out.carriedFrom=data.carriedFrom;return out;
 }
 // Menu text for the logger, compact: meal and station printed once as a header instead of on every line (same facts,
 // far fewer tokens). Keeps the order, so items Claude compares (same station) stay side by side.

@@ -41,6 +41,10 @@ jobs:
         shell: pwsh
         run: ./scrape-hours.ps1 -Out docs/hours.json
 
+      # Each place's most recent posted menu, kept past the 14-day window, so a day it posts nothing can reuse it
+      - name: Remember last posted menus
+        run: python3 prepare_db.py --update-last docs/menus/last.json
+
       - name: Commit updated menus
         run: |
           git config user.name "github-actions[bot]"

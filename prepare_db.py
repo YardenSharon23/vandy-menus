@@ -33,10 +33,61 @@ def get(url):
         return json.loads(r.read().decode("utf-8-sig"))
 
 
+def compact(h):
+    """One hall's meals in the database's compact form; items without calories are left out."""
+    meals = []
+    for m in h.get("meals", []):
+        items = []
+        for i in m.get("items", []):
+            if i.get("calories") is None:
+                continue
+            o = {"n": i.get("name"), "s": i.get("station"), "v": i.get("serving"), "k": i.get("calories"),
+                 "p": i.get("protein_g"), "c": i.get("carbs_g"), "f": i.get("fat_g")}
+            if i.get("grams") is not None: o["g"] = i["grams"]
+            if i.get("fiber_g"): o["fi"] = i["fiber_g"]
+            if i.get("sugar_g"): o["su"] = i["sugar_g"]
+            if i.get("sodium_mg"): o["na"] = i["sodium_mg"]
+            if i.get("tags"): o["t"] = ",".join(i["tags"])
+            items.append(o)
+        if items:
+            meals.append({"meal": m.get("meal"), "items": items})
+    return meals
+
+
+def load_last():
+    """The last menu each place posted ({hallId: {date, meals}}), kept in docs/menus/last.json by the scrape Action."""
+    try:
+        return {int(k): v for k, v in get(BASE + "/last.json").items()}
+    except Exception:
+        return {}
+
+
+def update_last(path):
+    """Remember each place's most recent posted menu, so a day with nothing posted can reuse it."""
+    last = {}
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8-sig") as f:
+            last = {int(k): v for k, v in json.load(f).items()}
+    index = get(BASE + "/index.json")
+    for date in sorted(index.get("dates", [])):
+        for h in get(f"{BASE}/{date}.json").get("halls", []):
+            meals = compact(h)
+            hid = int(h["id"])
+            if meals and (hid not in last or last[hid]["date"] <= date):
+                last[hid] = {"date": date, "meals": meals}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({str(k): v for k, v in sorted(last.items())}, f, ensure_ascii=False, separators=(",", ":"))
+    print(json.dumps({"last": {str(k): v["date"] for k, v in sorted(last.items())}}))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="db-upload")
+    ap.add_argument("--update-last", metavar="PATH", help="only refresh the last-posted-menu file and exit")
     a = ap.parse_args()
+    if a.update_last:
+        update_last(a.update_last)
+        return
     out = os.path.abspath(a.out)
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
@@ -50,31 +101,29 @@ def main():
         manifest.append({"doc_id": doc_id, "file": path, **meta, "kb": round(len(text.encode()) / 1024, 1)})
 
     index = get(BASE + "/index.json")
-    for date in index.get("dates", []):
+    # The last menu each place posted. A day where a place posts nothing reuses it (marked carriedFrom),
+    # so the app still has food to show and log; whether it's open still comes from its hours.
+    last = load_last()
+    for date in sorted(index.get("dates", [])):
         day = get(f"{BASE}/{date}.json")
+        posted = set()
         for h in day.get("halls", []):
-            meals, count = [], 0
-            for m in h.get("meals", []):
-                items = []
-                for i in m.get("items", []):
-                    if i.get("calories") is None:
-                        continue
-                    o = {"n": i.get("name"), "s": i.get("station"), "v": i.get("serving"), "k": i.get("calories"),
-                         "p": i.get("protein_g"), "c": i.get("carbs_g"), "f": i.get("fat_g")}
-                    if i.get("grams") is not None: o["g"] = i["grams"]
-                    if i.get("fiber_g"): o["fi"] = i["fiber_g"]
-                    if i.get("sugar_g"): o["su"] = i["sugar_g"]
-                    if i.get("sodium_mg"): o["na"] = i["sodium_mg"]
-                    if i.get("tags"): o["t"] = ",".join(i["tags"])
-                    items.append(o)
-                if items:
-                    meals.append({"meal": m.get("meal"), "items": items})
-                    count += len(items)
+            meals = compact(h)
             if not meals:
                 continue
             hid = int(h["id"])
+            posted.add(hid)
+            if hid not in last or last[hid]["date"] <= date:
+                last[hid] = {"date": date, "meals": meals}
             write(f"{date}__{hid}", {"date": date, "hallId": hid, "hall": SHORT.get(hid), "scrapedAt": day.get("scrapedAt"),
-                                     "meals": meals}, date=date, hallId=hid, items=count)
+                                     "meals": meals}, date=date, hallId=hid, items=sum(len(m["items"]) for m in meals))
+        for hid in SHORT:
+            src = last.get(hid)
+            if hid in posted or not src or src["date"] >= date:
+                continue
+            write(f"{date}__{hid}", {"date": date, "hallId": hid, "hall": SHORT.get(hid), "carriedFrom": src["date"],
+                                     "meals": src["meals"]}, date=date, hallId=hid,
+                  items=sum(len(m["items"]) for m in src["meals"]))
     try:
         hours = get(BASE.rsplit("/menus", 1)[0] + "/hours.json")
         write("hours", hours, date="", hallId=0, items=len(hours.get("units", [])))
