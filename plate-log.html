@@ -2754,7 +2754,7 @@ function recommend(p,dir){
   const lean=dir==='lose'&&underweight(p);if(lean)dir='maintain';   // no deficit for an underweight body
   let k=dir==='lose'?tdee-Math.min(500,tdee*.2):dir==='gain'?tdee+300:tdee;k=Math.round(k/10)*10;
   const floor=calFloor(p.sex),floored=k<floor;if(floored)k=floor;
-  const pr=Math.round(p.lb*{lose:1,maintain:.85,gain:.9}[dir||'maintain']/5)*5,f=Math.round(k*.25/9/5)*5;
+  const pr=Math.round(p.lb*{lose:.8,maintain:.75,gain:.8}[dir||'maintain']/5)*5,f=Math.round(k*.25/9/5)*5;
   const c=Math.max(0,Math.round((k-pr*4-f*9)/4/5)*5);
   return {k,p:pr,c,f,tdee:Math.round(tdee/10)*10,note:lean?'Losing weight isn’t suggested at your current weight, so these are for keeping it steady.':floored?`Set to ${floor} calories, the lowest this app suggests.`:''};
 }
