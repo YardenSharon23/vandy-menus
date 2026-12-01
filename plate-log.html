@@ -3162,6 +3162,7 @@ function pickHalls(){
   const first=Math.min(...later.map(([,s])=>s.wait));
   return new Set(later.filter(([,s])=>s.wait<=first+60).map(([id])=>id));
 }
+const PUB_ID=4;
 function topPicks(meal){
   const ctx=eatContext();const out=[],pen=pickPenalties(),pk=i=>pen(String(i.n).toLowerCase().trim());
   const allowed=pickHalls();
@@ -3179,7 +3180,10 @@ function topPicks(meal){
       if(best&&+m.k+ +best.s.k<=ctx.room+150)out.push({type:'plate',hall:id,st,items:[m,best.s],k:+m.k+ +best.s.k,p:+m.p+ +best.s.p,liked,score:best.sc});
     }
   }
-  out.sort((a,b)=>b.score-a.score);
+  // The Pub's menu is the same every day, so it always ranks well; it goes after every other place, and only
+  // fills a slot the others leave open.
+  const late=c=>c.hall===PUB_ID?1:0;
+  out.sort((a,b)=>(late(a)-late(b))||(b.score-a.score));
   // Up to 3 picks from different halls; a plate only makes the list if it beats that hall's best single dish.
   const picks=[],usedHall=new Set();
   for(const c of out){if(picks.length>=3)break;if(usedHall.has(c.hall))continue;
@@ -3352,8 +3356,9 @@ function renderPlaces(){
   const mode=mealMode();
   const all=hoursData.units.map(u=>({u,st:mode?mealStatus(u,mode):status(u,now),k:kind(u.id)}));
   const isOpen=x=>x.st.open||x.st.later;
-  const open=all.filter(isOpen).sort((a,b)=>(a.k-b.k)||(mode?a.st.wait-b.st.wait:b.st.wait-a.st.wait));
-  const closed=all.filter(x=>!isOpen(x)).sort((a,b)=>(a.k-b.k)||(a.st.wait-b.st.wait));
+  const pubLast=(a,b)=>(a.u.id===PUB_ID)-(b.u.id===PUB_ID);   // same menu every day, so it sits at the end of its group
+  const open=all.filter(isOpen).sort((a,b)=>(a.k-b.k)||pubLast(a,b)||(mode?a.st.wait-b.st.wait:b.st.wait-a.st.wait));
+  const closed=all.filter(x=>!isOpen(x)).sort((a,b)=>(a.k-b.k)||pubLast(a,b)||(a.st.wait-b.st.wait));
   // Each group is its own stack; a slightly larger gap between stacks shows where one kind of place ends.
   const groups=list=>[0,1,2].map(k=>list.filter(x=>x.k===k)).filter(g=>g.length)
     .map(g=>`<div class="pgroup"><span class="glab">${['Dining halls','Quick bites','Munchie Marts'][g[0].k]}</span><div class="plist">${g.map(x=>placeRow(x.u,x.st)).join('')}</div></div>`).join('');
