@@ -2991,7 +2991,9 @@ function loadHours(){
     try{if(hoursWatch)hoursWatch();
       hoursWatch=db.doc('menus/hours').onSnapshot(s=>{
         const was=!first&&hoursData;if(s.exists)hoursData=s.data();renderQuip();
-        if(was&&curPage===1)renderEat();done(hoursData)},
+        // the daily refresh rewrites hours along with the menus: pick up the new menus too, without a reload
+        if(was){if(curPage===1)renderEat();setTimeout(()=>loadEatMenus().catch(()=>{}),20000)}
+        done(hoursData)},
         ()=>{hoursWatch=null;done(null)})}catch(e){done(null)}
     setTimeout(()=>done(hoursData),10000);
   });
