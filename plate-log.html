@@ -3295,6 +3295,8 @@ function renderResults(){
   const hits=sortForYou(all.filter(i=>i.kind!=='extra'||q).filter(i=>!q||(i.n+' '+(i.s||'')).toLowerCase().includes(q)).filter(chipOk),null).slice(0,40);
   $('#eatResults').innerHTML=hits.length?hits.map(i=>itemRow(i,true)).join(''):`<div class="pickempty">Nothing matches${q?` "${esc(eat.q)}"`:''}${eat.chips.has('open')?' at open places':''}.</div>`;
 }
+// "Log something from here": a place with no menu to tap; goes to Track with "… from <place>" typed in, ready to finish.
+const logAtBtn=u=>`<button type="button" class="sidestoggle" data-logat="${u.id}">Log something from here</button>`;
 function placeRow(u,st){
   const isHall=MENU_UNITS.includes(u.id);const ctx=eatContext();const meal=mealFor(u.id);
   let best='';
@@ -3312,9 +3314,13 @@ function placeRow(u,st){
       const served=[...new Set((eat.menus[u.id]||[]).map(i=>i.meal))].filter(m=>m!=='Daily Offerings');
       const servesThis=served.includes(meal)||(meal!=='Dinner'&&served.includes('Brunch'));
       const other=served.filter(m=>m!==meal&&['Breakfast','Brunch','Lunch','Dinner'].includes(m));
-      const notServed=!servesThis&&!mains.length
+      // No menu posted at all (West End Bagel some weeks): say so plainly, and offer to log by describing it.
+      const noMenu=!served.length
+        ?`<div class="noserve">${esc(shortName(u.name))} hasn't posted a menu on NetNutrition today.
+          <div class="noservebtns">${logAtBtn(u)}</div></div>`:'';
+      const notServed=noMenu||(!servesThis&&!mains.length
         ?`<div class="noserve">${esc(shortName(u.name))} doesn't serve ${meal.toLowerCase()} today.${other.length?` It serves ${other.map(m=>m.toLowerCase()).join(' and ')}.`:''}
-          ${other.length?`<div class="noservebtns">${other.map(m=>`<button type="button" class="sidestoggle" data-seemeal="${m==='Brunch'?'Lunch':m}">See ${m.toLowerCase()} menu</button>`).join('')}</div>`:''}</div>`:'';
+          ${other.length?`<div class="noservebtns">${other.map(m=>`<button type="button" class="sidestoggle" data-seemeal="${m==='Brunch'?'Lunch':m}">See ${m.toLowerCase()} menu</button>`).join('')}</div>`:''}</div>`:'');
       body=`<div class="pbody">${notServed||(mains.length||sides.length?`<div class="ilist">${mains.map(i=>itemRow(i,false)).join('')}
         ${sides.length?`<button type="button" class="sidestoggle" data-sides="${u.id}" aria-expanded="${showS}">${showS?'− Hide sides':`+ Show ${sides.length} side${sides.length===1?'':'s'}`}</button>`:''}
         ${showS?`<div class="sides">${sides.map(i=>itemRow(i,false)).join('')}</div>`:''}</div>`
@@ -3326,7 +3332,9 @@ function placeRow(u,st){
     const now=new Date();const showH=!isHall||!!(eat.showHours||{})[u.id];
     body+=(isHall?`<button type="button" class="hourstoggle" data-hours="${u.id}" aria-expanded="${showH}">${showH?'− Hide hours':'+ Hours this week'}</button>`:'')
       +(showH?`<div class="pweek">${[1,2,3,4,5,6,0].map(i=>{const rs=ranges(u,i);const td=i===now.getDay()?' class="td"':'';
-      return `<span${td}>${DAYS[i].slice(0,3)}</span><span${td}>${rs.length?rs.map(r=>tshort(r.o)+'–'+tshort(r.c)).join(', '):'Closed'}</span>`}).join('')}</div>`:'');
+      return `<span${td}>${DAYS[i].slice(0,3)}</span><span${td}>${rs.length?rs.map(r=>tshort(r.o)+'–'+tshort(r.c)).join(', '):'Closed'}</span>`}).join('')}</div>`:'')
+      // places with no menu here (Munchies, Wasabi, VandyBlenz…): log by describing what you got
+      +(isHall?'':`<div class="noservebtns logat">${logAtBtn(u)}</div>`);
   }
   return `<div class="place${cls}"><button type="button" class="phead" data-place="${u.id}" aria-expanded="${isOpen}">
     <span class="dot"></span><span class="t"><b>${esc(shortName(u.name))}</b>${best?`<small><span class="bn">${esc(best.n)}</span>${best.mac?`<span class="bm">· ${best.mac}</span>`:''}</small>`:''}</span><span class="st">${esc(st.label)}</span></button>${body?`<div class="pexp${eat.justOpened===u.id?' opening':''}">${body}</div>`:''}</div>`;
@@ -3610,6 +3618,9 @@ $('#pEat').addEventListener('click',e=>{
   // only the place you just opened plays the open animation (re-renders for sides/hours don't replay it)
   const pl=e.target.closest('[data-place]');if(pl){const id=+pl.dataset.place;eat.open=eat.open===id?null:id;eat.justOpened=eat.open;renderPlaces();eat.justOpened=null;return}
   const sm=e.target.closest('[data-seemeal]');if(sm){eat.meal=sm.dataset.seemeal;renderEat();return}
+  const la=e.target.closest('[data-logat]');if(la){const u=hoursData&&hoursData.units.find(x=>x.id===+la.dataset.logat);
+    const tail=` from ${u?shortName(u.name):'here'}`;setPage(0);goPage(0);const t=$('#txt');t.value=tail;updateSend();
+    setTimeout(()=>{t.focus();try{t.setSelectionRange(0,0)}catch(_){}},350);return}
   const hr=e.target.closest('[data-hours]');if(hr){const id=+hr.dataset.hours;eat.showHours=eat.showHours||{};eat.showHours[id]=!eat.showHours[id];renderPlaces();return}
   const sd=e.target.closest('[data-sides]');if(sd){const id=+sd.dataset.sides;eat.showSides=eat.showSides||{};eat.showSides[id]=!eat.showSides[id];renderPlaces();return}
   // Open / Closed fold in place (no re-render), so the list animates shut or open
