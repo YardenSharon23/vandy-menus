@@ -2537,8 +2537,10 @@ function renderPace(t,G,calPct,proPct){
     const c=R.b||'#7df0b5';$('#ptLine').setAttribute('stroke',`color-mix(in srgb, ${c} 55%, white)`);$('#ptLine').style.stroke=`color-mix(in srgb, ${c} 55%, white)`;
     document.querySelector('.macros').style.setProperty('--pc',c)}   // the bar's notch uses the same tint
   // the same mark on the protein bar below: "you should be about here by now"
-  const bt=$('#proTick');if(bt){bt.style.left=(Math.min(1,calPct)*100).toFixed(1)+'%';bt.hidden=st==='idle'||calPct<=0}
-  tick.setAttribute('opacity',st==='idle'||calPct<=0?'0':'1');
+  // shown from the first thing logged (the pace colour still waits for 300 cal); hidden only with no goals or nothing eaten
+  const noTick=!(G.k&&G.p)||calPct<=0;
+  const bt=$('#proTick');if(bt){bt.style.left=(Math.min(1,calPct)*100).toFixed(1)+'%';bt.hidden=noTick}
+  tick.setAttribute('opacity',noTick?'0':'1');
 }
 function renderToday(){queueMicrotask(renderQuip);
   // nothing logged and no beer planned → the gauge shows as a clean plate; the first log opens it into the rings
