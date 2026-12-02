@@ -3921,7 +3921,9 @@ function pastFoods(){
   return [...map.values()];
 }
 let qkTab='recent',qkRows=[];
-function openQuick(){qkTab='recent';renderQuick();$('#quick').hidden=false}
+// Often never has more rows than Recent, so the list keeps Recent's height on both tabs: no jump when switching.
+function openQuick(){qkTab='recent';const l=$('#qkList');l.style.minHeight='';renderQuick();$('#quick').hidden=false;
+  l.style.minHeight=l.offsetHeight+'px'}
 function renderQuick(){
   for(const b of document.querySelectorAll('#qkTabs [data-q]'))b.setAttribute('aria-pressed',String(b.dataset.q===qkTab));
   const all=pastFoods();
