@@ -1862,6 +1862,44 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
 .macros .p .ptick{top:-3.5px;bottom:-3.5px;height:auto;width:2.2px;margin:0 0 0 -1.1px;border-radius:99px;
   background:color-mix(in srgb,var(--pc,#7df0b5) 55%,white);box-shadow:0 0 0 1.65px #0e1119}
 .macros .p .ptick{box-shadow:none}   /* no dark outline on the goal tick */
+
+/* ===== Fork tip in "Where are you eating?" (photos only) ===== */
+.forktip{display:flex;align-items:center;gap:10px;margin-top:-4px;padding:10px 12px;border-radius:14px;background:rgba(61,123,255,.1);color:var(--ink);font-size:.8rem;line-height:1.4}
+.forktip svg{width:18px;height:18px;flex:none;color:var(--blue-2)}
+.forktip[hidden]{display:none}
+
+/* ===== Photo tray: three tiles, the next empty one lit up ===== */
+.sh .shhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sh .shn{font-size:.78rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sh .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sh .slot{position:relative;aspect-ratio:3/4;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  padding:10px 6px;text-align:center;border:1.5px dashed rgba(255,255,255,.14);background:rgba(255,255,255,.025);color:var(--muted);font:inherit;cursor:pointer;
+  transition:transform .12s ease,background .2s ease,border-color .2s ease}
+.sh .slot:active{transform:scale(.97)}
+.sh .slot svg{width:24px;height:24px}
+.sh .slot b{font-size:.8rem;font-weight:600;color:var(--ink);opacity:.75}
+.sh .slot small{font-size:.68rem;line-height:1.3;color:var(--faint)}
+.sh .slot.next{border:1.5px solid rgba(95,160,255,.55);background:rgba(61,123,255,.12);color:var(--blue-2);box-shadow:0 0 0 4px rgba(61,123,255,.08)}
+.sh .slot.next b{opacity:1}
+.sh .slot.next small{color:var(--muted)}
+.sh .slot.full{border:0;cursor:default;padding:0;background:#000;animation:slotIn .32s var(--spring) both}
+.sh .slot.full img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sh .slot .slab{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 7px;font-size:.7rem;font-weight:600;color:#fff;background:linear-gradient(180deg,transparent,rgba(0,0,0,.6))}
+.sh .slot .sx{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:.72rem;line-height:26px;padding:0;cursor:pointer;backdrop-filter:blur(8px)}
+@keyframes slotIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.sh .shtip{margin:-4px 2px 0;min-height:2.2em}
+.sh .actions .btn.primary{flex:1.6}
+@media (prefers-reduced-motion:reduce){.sh .slot.full{animation:none}}
+
+/* ===== Claude's question in the review popup ===== */
+.rvask{display:flex;flex-direction:column;gap:9px;padding:12px 12px 12px 14px;border-radius:16px;background:rgba(61,123,255,.09);border:1px solid rgba(95,160,255,.16)}
+.rvask[hidden]{display:none}
+.rvask p{margin:0;font-size:.86rem;line-height:1.4;color:var(--ink);font-weight:500}
+.rvask .rvopts{display:flex;flex-wrap:wrap;gap:7px}
+.rvask .rvopt{height:34px;padding:0 14px;border-radius:99px;border:1px solid rgba(95,160,255,.3);background:rgba(255,255,255,.04);color:var(--blue-2);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;transition:background .15s ease,transform .1s ease}
+.rvask .rvopt:active{transform:scale(.96)}
+.rvask .rvopt.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.rvask.busy .rvopt:not(.on){opacity:.4}
 </style>
 
 <div class="bg" aria-hidden="true"></div>
@@ -2080,7 +2118,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
       <button type="button" role="menuitem" data-add="quick"><span class="aic q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>Quick add</button>
     </div>
     <input type="file" id="file" accept="image/*" capture="environment" hidden>
-    <input type="file" id="lib" accept="image/*" hidden>
+    <input type="file" id="lib" accept="image/*" multiple hidden>
   </form>
 </div>
 
@@ -2121,7 +2159,21 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
     <div class="whead"><h2 id="whereTitle">Where are you eating?</h2><button type="button" class="hmore" id="hallMore" hidden></button></div>
     <div class="halls" id="halls" role="group" aria-label="Dining halls. Press and hold to reorder."></div>
     <div class="fine" id="reorderHint">Press and hold to reorder.</div>
+    <div class="forktip" id="forkTip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v6a3 3 0 0 0 6 0V3M11 3v6M11 12v9"/></svg><span>Put a fork next to your plate. It shows Claude how big everything is.</span></div>
     <button type="button" class="btn ghost" id="whereCancel">Cancel</button>
+  </div>
+</div>
+
+<!-- Photo tray: up to three angles of the same plate. The next empty tile is one tap from the camera. -->
+<div class="scrim" id="shots" hidden>
+  <div class="sheet sh" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <div class="shhead"><h2 id="shTitle">Your plate</h2><span class="shn" id="shCount"></span></div>
+    <div class="slots" id="shSlots"></div>
+    <p class="fine shtip" id="shTip"></p>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="shCancel">Cancel</button>
+      <button type="button" class="btn primary" id="shSend">Log it</button>
+    </div>
   </div>
 </div>
 
@@ -2181,6 +2233,8 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
       <label><input type="number" inputmode="decimal" min="0" step="any" id="tf" aria-label="Fat grams"><span><i class="df"></i>fat</span></label>
     </div>
     <div class="ritems" id="rvItems"></div>
+    <!-- Claude's one question about what it couldn't see; tapping an answer re-estimates -->
+    <div class="rvask" id="rvAsk" hidden><p id="rvAskQ"></p><div class="rvopts" id="rvAskOpts"></div></div>
     <div class="rnote" id="rvNoteRow" hidden>
       <input id="rvNote" placeholder="Tell Claude: no dressing, ate half…" aria-label="Add a note for Claude" autocomplete="off">
       <button type="button" id="rvUpdate">Update</button>
@@ -2303,7 +2357,7 @@ const fmt=n=>String(Math.round(+n||0));
 const timeName=()=>{const h=new Date().getHours()+new Date().getMinutes()/60;return h>=5&&h<10.5?'Breakfast':h>=11&&h<14.5?'Lunch':h>=17&&h<21?'Dinner':'Snack'};
 
 // No hall is preselected: hall stays null until the person taps one (0 = Elsewhere), and resets after each log.
-const state={date:dstr(),hall:null,menu:null,uid:null,logs:{},settings:null,photo:null,code:null,busy:false,turns:[],lastLogged:null,editing:false,draft:null};
+const state={date:dstr(),hall:null,menu:null,uid:null,logs:{},settings:null,photos:null,code:null,busy:false,turns:[],lastLogged:null,editing:false,draft:null};
 let db=null,sample=null,ctl=null;
 
 /* ---------- hall chips: tap to pick, press and hold to reorder ---------- */
@@ -2340,7 +2394,9 @@ function renderHalls(){
 }
 /* The hall popup opens on every camera tap (then the camera opens) and on sending text without a hall picked. */
 let pending=null;
-function openWhere(action){pending=action;state.editing=false;state.showClosed=false;renderHalls();$('#where').hidden=false}
+function openWhere(action){pending=action;state.editing=false;state.showClosed=false;renderHalls();
+  const pic=action==='photo'||action==='library';if(pic&&$('#shots').hidden)clearShots();   // a new plate starts a fresh tray
+  $('#forkTip').hidden=!pic;$('#where').hidden=false}
 function closeWhere(){$('#where').hidden=true;state.editing=false}
 $('#hallMore').addEventListener('click',()=>{state.showClosed=!state.showClosed;renderHalls()});
 $('#whereCancel').addEventListener('click',()=>{pending=null;closeWhere()});
@@ -2618,7 +2674,8 @@ function openReview({mode,entry,meal,replaceId,ctx}){
   $('#rvNoteRow').hidden=!ctx;$('#rvNote').value='';
   state.draft={mode,id:mode==='edit'?entry.id:null,replaceId:replaceId||null,ctx:ctx||null,
     name:entryName(src),hall:src.hall||'',t:mode==='edit'?entry.t:null,
-    items:src.items.map(i=>({...i})),tot:{...src.tot},manual:!!(mode==='edit'&&entry.manual)};
+    items:src.items.map(i=>({...i})),tot:{...src.tot},manual:!!(mode==='edit'&&entry.manual),q:mode==='new'&&ctx?src.q||null:null};
+  renderAsk();
   // the meal (named by the clock) is the title; where and when sit quietly beside it
   $('#rvTitle').textContent=state.draft.name;
   const nm=$('#rvName');nm.hidden=!(mode==='new'&&!src.items.length);nm.value='';
@@ -3890,14 +3947,47 @@ async function fitPhoto(f){
     const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));return b&&b.size<f.size?b:f}
   catch(e){return f}}   // anything unusual: send the original
+// The photo tray: up to three shots of the same plate (from above, low from the side, then any angle).
+// Each new photo lands in the next tile; the next empty tile is the obvious next tap and opens the camera directly.
+// A first photo that turns out to be a barcode or QR code is sent right away: a label needs no other angles.
+const SHOT_MAX=3,SHOT_SLOTS=[{t:'From above',h:'Straight down, whole plate'},{t:'From the side',h:'Low, at plate height'},{t:'Any angle',h:'Another side or close-up'}];
+let shots=[];   // [{f, url}]
+const CAM_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.2A2.2 2.2 0 0 1 5.7 7h1.8l1.3-1.9A1.5 1.5 0 0 1 10 4.5h4a1.5 1.5 0 0 1 1.2.6L16.5 7h1.8a2.2 2.2 0 0 1 2.2 2.2v8.1a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
+function renderShots(){
+  const n=shots.length;
+  $('#shSlots').innerHTML=SHOT_SLOTS.map((s,i)=>i<n
+    ?`<div class="slot full"><img src="${shots[i].url}" alt="${esc(s.t)}"><span class="slab">${esc(s.t)}</span><button type="button" class="sx" data-rm="${i}" aria-label="Remove photo ${i+1}">✕</button></div>`
+    :`<button type="button" class="slot${i===n?' next':''}" data-shoot="${i}">${CAM_ICON}<b>${esc(s.t)}</b><small>${esc(s.h)}</small></button>`).join('');
+  $('#shCount').textContent=`${n} of ${SHOT_MAX}`;
+  $('#shTip').textContent=n>=SHOT_MAX?'All three angles. Claude combines them for portion sizes.'
+    :n===1?'A side shot shows how high the food is piled, which is where most portion errors come from. Keep a fork in the frame.'
+    :'One more angle helps with anything hidden behind something else.';
+  $('#shSend').textContent=n>1?`Log it · ${n} photos`:'Log it';
+}
+function openShots(){renderShots();$('#shots').hidden=false}
+function clearShots(){for(const s of shots)URL.revokeObjectURL(s.url);shots=[]}
 async function onPhoto(e){
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  // Photo taken: check it for a QR code or barcode, then send it straight away (with any typed note).
-  state.photo=f;state.code=null;const url=URL.createObjectURL(f);
-  note('<span class="typing"><i></i><i></i><i></i></span>',{html:true,sticky:true});
-  state.code=await readCode(f,url);
+  const files=[...(e.target.files||[])].filter(f=>/^image\//.test(f.type)||!f.type);e.target.value='';if(!files.length)return;
+  const first=!shots.length;
+  for(const f of files){if(shots.length>=SHOT_MAX)break;shots.push({f,url:URL.createObjectURL(f)})}
+  state.code=null;openShots();
+  // only the first photo of a plate is checked for a code, in the background, so the tray shows at once
+  if(first){const s=shots[0];const code=await readCode(s.f,s.url);
+    if(code&&shots.length===1&&shots[0]===s&&!$('#shots').hidden){state.code=code;sendShots()}}
+}
+function sendShots(){
+  if(!shots.length)return;
+  state.photos=shots.map(s=>s.f);clearShots();$('#shots').hidden=true;
   $('#form').requestSubmit();
 }
+$('#shSlots').addEventListener('click',e=>{
+  const rm=e.target.closest('[data-rm]');
+  if(rm){const [s]=shots.splice(+rm.dataset.rm,1);if(s)URL.revokeObjectURL(s.url);if(!shots.length){$('#shots').hidden=true;return}renderShots();return}
+  if(e.target.closest('[data-shoot]'))$('#file').click();   // still inside the tap, so the camera may open
+});
+$('#shSend').addEventListener('click',sendShots);
+$('#shCancel').addEventListener('click',()=>{clearShots();$('#shots').hidden=true});
+$('#shots').addEventListener('click',e=>{if(e.target.id==='shots'){clearShots();$('#shots').hidden=true}});
 $('#file').addEventListener('change',onPhoto);
 $('#lib').addEventListener('change',onPhoto);
 // Small secondary option: pick an existing photo instead of opening the camera.
@@ -4234,7 +4324,9 @@ ${where}
 How to estimate:
 - Plates almost always hold several foods. Scan the WHOLE photo: every section of the plate, every bowl, cup, side dish and anything at the edges. List each distinct food as its own item: grilled chicken, Brussels sprouts and fries are three items, not one. ALWAYS include every side (rice, potatoes, vegetables, bread, salad, fruit), not just the main. Break built dishes into their parts the way the menu lists them (a bowl or wrap becomes its base, protein, toppings and sauce; a salad becomes greens, each topping and the dressing).
 - Match each item separately to the menu item it most likely is (use station names to tell similar items apart; prefer the meal being served now).
-- Portions, for every item: first estimate how many grams of it are on the plate, using the plate (a standard dinner plate is about 10 in / 25 cm), bowls, cups, utensils and hands for scale, and how much of the plate it covers and how thick it is. Return that as "grams". Then compare with the menu's serving weight in grams and give servings = your grams ÷ serving grams, exactly, NOT rounded (e.g. 185 g ÷ 113 g = 1.64). Be as precise as you can about the grams. Do NOT default to 1: a heaping scoop of rice is often 1.5–2 servings, a small spoonful 0.5. If a serving has no gram weight, judge against its listed size (e.g. "4 oz. portion", "1 piece").
+- Several photos are the SAME plate from different angles (from above, from the side, another angle). Use them together and count each food once: take how much of the plate each food covers from the overhead shot, and how high or thick it is piled from the side shot. Use the extra angles to find food hidden behind other food.
+- Scale: measure against the most reliable reference in the photo before judging any portion. A fork next to the plate is the best one: a dinner fork is about 7.25 in (18.5 cm) long, its tines about 2 in (5 cm), and its handle about 0.5 in (1.3 cm) wide. A dining-hall dinner plate is about 10.25 in (26 cm) across with a flat center about 7.5 in (19 cm); a side or dessert plate is about 7 in (18 cm); a cereal or soup bowl holds about 12–16 oz; a regular coffee cup is 12 oz; a soda can is 4.8 in (12.2 cm) tall; a teaspoon is about 6 in (15 cm). Judge sizes from that reference, not from how big the food looks in the frame.
+- Portions, for every item: first estimate how many grams of it are on the plate, using that scale, how much of the plate it covers and how thick it is. Return that as "grams". Then compare with the menu's serving weight in grams and give servings = your grams ÷ serving grams, exactly, NOT rounded (e.g. 185 g ÷ 113 g = 1.64). Be as precise as you can about the grams. Do NOT default to 1: a heaping scoop of rice is often 1.5–2 servings, a small spoonful 0.5. If a serving has no gram weight, judge against its listed size (e.g. "4 oz. portion", "1 piece").
 - Include visible sauces, dressings, toppings, bread and drinks as their own items too.
 - If one food on the plate isn't on the menu, still include it: set menu_id null and estimate its calories, protein_g, carbs_g and fat_g from what you see in the photo (typical portion size for how much is there). Never drop a food because you can't match it.
 - A nutrition label in the photo: use its numbers exactly, times the servings they ate (assume 1 unless told).
@@ -4242,19 +4334,21 @@ How to estimate:
 - Anything else (snacks, packaged food, takeout, drinks, home food): set menu_id null, servings 1, and give calories, protein_g, carbs_g and fat_g as TOTALS for the amount eaten, using typical nutrition-label values.
 - If their message corrects or adds to the food in your previous reply ("actually two bags", "I also had a Coke with that"), return the full updated meal with "replaces_last": true.
 - If they only ask a question or chat, answer it and set meal to null.
+- Whenever you return a meal, ALSO ask one clarifying question in "question": the single thing you can't see or aren't sure of that would change the numbers most. Usually that's hidden fat (oil, butter, dressing, sauce, mayo, cheese underneath), what a drink is (regular or diet, milk type), what an ambiguous food is, a layer you can't see (a bowl's base), or whether they ate all of it. Give 2–4 short answers to tap ("None", "Light", "Heavy"), each a few words, most likely first. Still give your best estimate now. Don't ask about anything the student already told you or answered.
 - name is one of Breakfast, Lunch, Dinner, Snack. Use the time of day for full meals; small items between meals are Snack. Drinks are never their own entry type: a drink goes under the meal of the time of day (or Snack if it's between meals).
 Reply with only JSON:
-{"reply":"one short, friendly sentence","meal":{"name":"Dinner","items":[{"menu_id":"i12","label":"Grilled Chicken Breast","grams":170,"servings":1.5},{"menu_id":"i30","label":"Roasted Brussels Sprouts","grams":85,"servings":1},{"menu_id":"i41","label":"French Fries","grams":60,"servings":0.75},{"menu_id":null,"label":"Ranch dip, small cup","grams":30,"servings":1,"calories":110,"protein_g":0.5,"carbs_g":2,"fat_g":11}],"replaces_last":false}}
-meal may be null. Labels are short food names. Before answering, check that every food visible in the photo appears in items, including every side.`;
+{"reply":"one short, friendly sentence","meal":{"name":"Dinner","items":[{"menu_id":"i12","label":"Grilled Chicken Breast","grams":170,"servings":1.5},{"menu_id":"i30","label":"Roasted Brussels Sprouts","grams":85,"servings":1},{"menu_id":"i41","label":"French Fries","grams":60,"servings":0.75},{"menu_id":null,"label":"Ranch dip, small cup","grams":30,"servings":1,"calories":110,"protein_g":0.5,"carbs_g":2,"fat_g":11}],"replaces_last":false},"question":{"text":"Was there butter or oil on the Brussels sprouts?","options":["Lightly oiled","Buttery","None"]}}
+meal may be null (then question is null). Labels are short food names. Before answering, check that every food visible in the photo appears in items, including every side.`;
 }
 // One call to Claude. ctx = {text, photo, code, hallId}; `history` adds the recent conversation (for "actually two bags").
 async function ask(ctx,{history=true,signal}={}){
   const items=menuForLog(await menuFor(ctx.hallId),ctx.text);
   const t=dayTot();
   const stamp=`[${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · so far today ${Math.round(t.k)} kcal, ${Math.round(t.p)} g protein] `;
-  const userTurn=stamp+(ctx.photo?'[Photo attached] ':'')+(ctx.code?`[The page decoded a ${ctx.code.format||'code'} in the photo: "${ctx.code.text}"] `:'')+(ctx.text||'Photo only. Log what is in it.');
+  const np=(ctx.photos||[]).length;
+  const userTurn=stamp+(np>1?`[${np} photos of the same plate from different angles: 1 from above, 2 from the side${np>2?', 3 another angle':''}] `:np?'[Photo attached] ':'')+(ctx.code?`[The page decoded a ${ctx.code.format||'code'} in the photo: "${ctx.code.text}"] `:'')+(ctx.text||'Photo only. Log what is in it.');
   const turns=[{role:'user',content:instructions(ctx.hallId,items)},...(history?state.turns.slice(-6):[]),{role:'user',content:userTurn}];
-  const res=await sample.json(turns,{images:ctx.photo?[await fitPhoto(ctx.photo)]:undefined,signal,cache:false});
+  const res=await sample.json(turns,{images:np?await Promise.all(ctx.photos.map(fitPhoto)):undefined,signal,cache:false});
   const reply=String((res&&res.reply)||'Here is what I found.');
   let meal=null;
   if(res&&res.meal&&Array.isArray(res.meal.items)&&res.meal.items.length){
@@ -4272,6 +4366,12 @@ async function ask(ctx,{history=true,signal}={}){
     });
     const T=itemsTot(its);
     meal={name:NAMES.includes(res.meal.name)?res.meal.name:timeName(),hall:ctx.hallId?hallName(ctx.hallId):'',items:its,tot:{k:Math.round(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)}};
+    // Claude's one clarifying question, with a few tappable answers
+    const q=res.question;
+    if(q&&typeof q.text==='string'&&q.text.trim()){
+      const opts=(Array.isArray(q.options)?q.options:[]).map(o=>String(o||'').trim()).filter(Boolean).slice(0,4);
+      meal.q={text:q.text.trim().slice(0,160),options:opts};
+    }
   }
   return {res,reply,meal,userTurn};
 }
@@ -4281,13 +4381,13 @@ function remember(userTurn,reply,meal){
 }
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();if(state.busy)return;
-  const text=$('#txt').value.trim();const photo=state.photo;const code=state.code;if(!text&&!photo)return;
+  const text=$('#txt').value.trim();const photos=state.photos&&state.photos.length?state.photos:null,photo=!!photos;const code=state.code;if(!text&&!photo)return;
   if(!sample){sys('Open this page in the Claude app or on claude.ai to log food.');return}
   rollDay();
   // Photos carry the hall picked in the popup; typed messages use a hall named in the text, if any.
   const hallId=photo?state.hall:detectHall(text);
-  const ctx={text,photo,code,hallId};
-  $('#txt').value='';$('#txt').blur();state.photo=null;state.code=null;state.hall=null;watchMenu();
+  const ctx={text,photos,code,hallId};
+  $('#txt').value='';$('#txt').blur();state.photos=null;state.code=null;state.hall=null;watchMenu();
   note('<span class="typing"><i></i><i></i><i></i></span>',{html:true,sticky:true});
   state.busy=true;updateSend();
   ctl=new AbortController();
@@ -4303,20 +4403,38 @@ $('#form').addEventListener('submit',async e=>{
   }catch(err){if(err&&err.code==='cancelled')hideNote();else sys(errCopy(err&&err.code))}
   finally{state.busy=false;updateSend()}
 });
-// Note in the review popup: re-estimate the same photo/message with the note added.
-$('#rvUpdate').addEventListener('click',async()=>{
-  const D=state.draft;const extra=$('#rvNote').value.trim();if(!D||!D.ctx||!extra||state.busy)return;
+// Claude's question in the review popup: the question, then its answers as chips. One tap re-estimates.
+function renderAsk(busyIx){
+  const D=state.draft,q=D&&D.q,box=$('#rvAsk');box.hidden=!q;if(!q)return;
+  $('#rvAskQ').textContent=q.text;
+  box.classList.toggle('busy',busyIx!=null);
+  $('#rvAskOpts').innerHTML=q.options.map((o,i)=>`<button type="button" class="rvopt${busyIx===i?' on':''}" data-ans="${i}"${busyIx!=null?' disabled':''}>${busyIx===i?'Updating…':esc(o)}</button>`).join('');
+}
+$('#rvAskOpts').addEventListener('click',e=>{
+  const b=e.target.closest('[data-ans]');const D=state.draft;if(!b||!D||!D.q||state.busy)return;
+  const ix=+b.dataset.ans,q=D.q;renderAsk(ix);
+  reestimate(`You asked: "${q.text}" They answered: ${q.options[ix]}`,{onFail:()=>renderAsk()});
+});
+// Re-estimate the same photos/message with something the student added (a note, or an answer to the question).
+async function reestimate(extra,{btn,onFail}={}){
+  const D=state.draft;if(!D||!D.ctx||!extra||state.busy)return false;
   const ctx={...D.ctx,text:[D.ctx.text,`Note from the student: ${extra}`].filter(Boolean).join('\n')};
-  const btn=$('#rvUpdate');btn.disabled=true;btn.textContent='Updating…';state.busy=true;
+  if(btn){btn.disabled=true;btn.textContent='Updating…'}state.busy=true;
+  let ok=false;
   try{
     const {reply,meal,userTurn}=await ask(ctx,{history:false});
-    if(state.draft!==D)return;
-    if(meal){D.items=meal.items.map(i=>({...i}));D.manual=false;D.ctx=ctx;
-      if(!D.hall&&meal.hall)D.hall=meal.hall;renderReview(true);$('#rvNote').value='';
-      state.turns.splice(-2,2);remember(userTurn,reply,meal);}
-    else $('#rvNote').value=extra, note(reply);
+    if(state.draft!==D)return false;
+    if(meal){D.items=meal.items.map(i=>({...i}));D.manual=false;D.ctx=ctx;D.q=meal.q||null;
+      if(!D.hall&&meal.hall)D.hall=meal.hall;renderReview(true);renderAsk();
+      state.turns.splice(-2,2);remember(userTurn,reply,meal);ok=true}
+    else note(reply);
   }catch(err){if(!err||err.code!=='cancelled')note(errCopy(err&&err.code))}
-  finally{state.busy=false;btn.disabled=false;btn.textContent='Update';updateSend()}
+  finally{state.busy=false;if(btn){btn.disabled=false;btn.textContent='Update'}updateSend();if(!ok&&onFail)onFail()}
+  return ok;
+}
+$('#rvUpdate').addEventListener('click',async()=>{
+  const extra=$('#rvNote').value.trim();if(!extra)return;
+  if(await reestimate(extra,{btn:$('#rvUpdate')}))$('#rvNote').value='';
 });
 $('#rvNote').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#rvUpdate').click()}});
 $('#stop').addEventListener('click',()=>ctl&&ctl.abort());
