@@ -2145,12 +2145,14 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
     <!-- the + menu: grows up out of the + button -->
     <div class="addmenu" id="addMenu" role="menu" hidden>
       <button type="button" role="menuitem" data-add="find"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></span>Find your food</button>
+      <button type="button" role="menuitem" data-add="scan"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></span>Scan barcode</button>
       <button type="button" role="menuitem" data-add="library"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/></svg></span>Upload photo</button>
       <button type="button" role="menuitem" data-add="manual"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>Add manually</button>
       <button type="button" role="menuitem" data-add="quick"><span class="aic q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>Quick add</button>
     </div>
     <input type="file" id="file" accept="image/*" capture="environment" hidden>
     <input type="file" id="lib" accept="image/*" multiple hidden>
+    <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
   </form>
 </div>
 
@@ -4107,6 +4109,48 @@ $('#camDone').addEventListener('click',()=>{if(cam.shots.length)camFinish(cam.sh
 $('#camX').addEventListener('click',camClose);
 $('#camThumbs').addEventListener('click',e=>{const b=e.target.closest('[data-crm]');if(!b)return;const [s]=cam.shots.splice(+b.dataset.crm,1);if(s)URL.revokeObjectURL(s.url);camRender()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('#camUI').hidden)camClose()});
+
+/* ---------- Scan barcode: one photo, the code read on the phone, exact label numbers from Open Food Facts ---------- */
+// Found there: straight to review with the product's own label (no Claude call). Not found, or the site can't be
+// reached from this page: Claude reads the code and the packaging instead, as before.
+async function offLookup(code){
+  const digits=String(code||'').replace(/\D/g,'');if(digits.length<8||digits.length>14)return null;
+  const tries=[digits];if(digits.length===12)tries.push('0'+digits);
+  for(const c of tries){
+    try{
+      const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),5000);
+      const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity`,{signal:ctl.signal});
+      clearTimeout(t);if(!r.ok)continue;
+      const j=await r.json();const p=j&&j.status===1&&j.product;if(!p||!p.nutriments)continue;
+      const N=p.nutriments,num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
+      const kcal=s=>num(N['energy-kcal'+s])??(num(N['energy'+s])!=null?num(N['energy'+s])/4.184:null);
+      // per serving when the label gives one; otherwise per 100 g, scaled to the serving weight if known
+      let per='_serving',scale=1,v=p.serving_size||'';
+      if(kcal('_serving')==null){per='_100g';const sq=num(p.serving_quantity);if(sq&&sq>0){scale=sq/100}else{scale=1;v='100 g'}}
+      const k=kcal(per);if(k==null)continue;
+      const g=x=>r1((num(N[x+per])||0)*scale);
+      const name=[p.brands&&String(p.brands).split(',')[0].trim(),p.product_name].filter(Boolean).join(' ').trim()||'Scanned product';
+      const sqg=num(p.serving_quantity);
+      return {n:name,v:v||'1 serving',gr:sqg&&sqg>0?sqg:(v==='100 g'?100:null),sv:1,k:r1(k*scale),p:g('proteins'),c:g('carbohydrates'),f:g('fat')};
+    }catch(e){}
+  }
+  return null;
+}
+$('#scanFile').addEventListener('change',async e=>{
+  const f=(e.target.files||[])[0];e.target.value='';if(!f||state.busy)return;
+  note('<span class="typing"><i></i><i></i><i></i></span>',{html:true,sticky:true});
+  const url=URL.createObjectURL(f);const code=await readCode(f,url);URL.revokeObjectURL(url);
+  const item=code?await offLookup(code.text):null;
+  if(item){
+    hideNote();
+    const T=itemsTot([item]);
+    openReview({mode:'new',meal:{name:timeName(),hall:'',items:[item],tot:{k:Math.round(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)}},
+      ctx:{text:`Scanned product: ${item.n} (barcode ${code.text}).`,photos:[f],code,hallId:0}});
+    return;
+  }
+  // Not in the database (or no code found): Claude reads the code and label from the photo.
+  state.photos=[f];state.code=code;state.hall=0;$('#form').requestSubmit();
+});
 // Small secondary option: pick an existing photo instead of opening the camera.
 /* ---------- the + menu: take a photo, upload one, add manually, quick add ---------- */
 function setAddMenu(open){const m=$('#addMenu');m.hidden=!open;$('#libBtn').setAttribute('aria-expanded',String(open));$('#libBtn').classList.toggle('on',open)}
@@ -4114,6 +4158,7 @@ $('#libBtn').addEventListener('click',e=>{e.stopPropagation();if(state.busy)retu
 document.addEventListener('click',e=>{if(!$('#addMenu').hidden&&!e.target.closest('#addMenu'))setAddMenu(false)});
 $('#addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;setAddMenu(false);const a=b.dataset.add;
   if(a==='photo')openWhere('photo');
+  else if(a==='scan')$('#scanFile').click();   // no "where are you eating?": packaged food, straight to the camera
   else if(a==='library')openWhere('library');
   else if(a==='manual'){openReview({mode:'new',meal:{name:mealAt(),hall:'',items:[],tot:{k:0,p:0,c:0,f:0}}});state.draft.manual=true;setTimeout(()=>$('#rvName').focus(),60)}
   else if(a==='quick')openQuick();
