@@ -1864,9 +1864,41 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
 .macros .p .ptick{box-shadow:none}   /* no dark outline on the goal tick */
 
 /* ===== Fork tip in "Where are you eating?" (photos only) ===== */
-.forktip{display:flex;align-items:center;gap:10px;margin-top:-4px;padding:10px 12px;border-radius:14px;background:rgba(61,123,255,.1);color:var(--ink);font-size:.8rem;line-height:1.4}
-.forktip svg{width:18px;height:18px;flex:none;color:var(--blue-2)}
+.forktip{display:flex;align-items:center;justify-content:center;gap:5px;margin:-10px 0 -6px;font-size:.7rem;color:var(--faint)}
+.forktip svg{width:11px;height:11px;flex:none}
 .forktip[hidden]{display:none}
+
+/* ===== Live camera: full-bleed video, a scan frame that turns green on a code, a big shutter ===== */
+.camui{position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:space-between;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 18px);animation:camIn .22s ease both}
+.camui[hidden]{display:none}
+@keyframes camIn{from{opacity:0}to{opacity:1}}
+.camui video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.camui>*:not(video){position:relative;z-index:1}
+.camui .cflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
+.camui .cflash.go{animation:camFlash .28s ease-out}
+@keyframes camFlash{0%{opacity:.75}100%{opacity:0}}
+.camui .ctop{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+.camui .cbtn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);cursor:pointer}
+.camui .cbtn svg{width:18px;height:18px}
+.camui .cstep{justify-self:center;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 14px;border-radius:99px;background:rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.camui .cstep b{font-size:.84rem;font-weight:600}
+.camui .cstep small{font-size:.66rem;opacity:.7}
+.camui .cn{justify-self:end;font-size:.78rem;font-weight:600;font-variant-numeric:tabular-nums;opacity:.85}
+.camui .cframe{align-self:center;width:min(74vw,330px);aspect-ratio:1;border-radius:22px;border:2.5px solid rgba(255,255,255,.9);
+  box-shadow:0 0 0 100vmax rgba(0,0,0,.18);display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;transition:border-color .15s ease,box-shadow .2s ease,transform .25s var(--spring)}
+.camui .cframe span{font-size:.74rem;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.camui .cframe.hit{border-color:#3dff7a;box-shadow:0 0 0 100vmax rgba(0,0,0,.18),0 0 28px rgba(61,255,122,.75),inset 0 0 18px rgba(61,255,122,.45);transform:scale(1.03)}
+.camui .cbot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.camui .cthumbs{display:flex;gap:6px}
+.camui .cthumbs button{width:44px;height:58px;border-radius:9px;border:1.5px solid rgba(255,255,255,.8);padding:0;overflow:hidden;background:#222;animation:slotIn .3s var(--spring) both;cursor:pointer}
+.camui .cthumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.camui .cshut{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;padding:5px;cursor:pointer}
+.camui .cshut i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .1s ease}
+.camui .cshut:active i{transform:scale(.88)}
+.camui .cright{justify-self:end}
+.camui .cdone{height:40px;padding:0 18px;border-radius:99px;border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;font-size:.88rem;box-shadow:0 6px 18px var(--glow);cursor:pointer}
+@media (prefers-reduced-motion:reduce){.camui,.camui .cflash.go,.camui .cthumbs button{animation:none}.camui .cframe{transition:none}}
 
 /* ===== Photo tray: three tiles, the next empty one lit up ===== */
 .sh .shhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
@@ -2159,8 +2191,25 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
     <div class="whead"><h2 id="whereTitle">Where are you eating?</h2><button type="button" class="hmore" id="hallMore" hidden></button></div>
     <div class="halls" id="halls" role="group" aria-label="Dining halls. Press and hold to reorder."></div>
     <div class="fine" id="reorderHint">Press and hold to reorder.</div>
-    <div class="forktip" id="forkTip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v6a3 3 0 0 0 6 0V3M11 3v6M11 12v9"/></svg><span>Put a fork next to your plate. It shows Claude how big everything is.</span></div>
+    <div class="forktip" id="forkTip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v6a3 3 0 0 0 6 0V3M11 3v6M11 12v9"/></svg>A fork in the photo helps with portion size</div>
     <button type="button" class="btn ghost" id="whereCancel">Cancel</button>
+  </div>
+</div>
+
+<!-- Live camera: full screen, up to three shots without leaving the app; a barcode in the frame is read on its own -->
+<div class="camui" id="camUI" hidden>
+  <video id="camVid" playsinline muted autoplay></video>
+  <div class="cflash" id="camFlash"></div>
+  <div class="ctop">
+    <button type="button" class="cbtn" id="camX" aria-label="Close camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="cstep"><b id="camStep">From above</b><small id="camSub">Fork in the frame</small></div>
+    <span class="cn" id="camN"></span>
+  </div>
+  <div class="cframe" id="camFrame"><span id="camFrameLab">Plate, label or barcode</span></div>
+  <div class="cbot">
+    <div class="cthumbs" id="camThumbs"></div>
+    <button type="button" class="cshut" id="camShut" aria-label="Take photo"><i></i></button>
+    <div class="cright"><button type="button" class="cdone" id="camDone" hidden>Done</button></div>
   </div>
 </div>
 
@@ -2438,7 +2487,7 @@ function hallName(id=state.hall){return (HALLS.find(h=>h.id===id)||{}).name}
     const b=e.target.closest('[data-h]');if(!b)return;
     state.hall=+b.dataset.h;watchMenu();closeWhere();
     const act=pending;pending=null;
-    if(act==='photo')$('#file').click();               // still inside the tap, so the camera is allowed to open
+    if(act==='photo')openCamera();                     // still inside the tap, so the camera is allowed to open
     else if(act==='library')$('#lib').click();
     else if(act==='send')$('#form').requestSubmit();
   });
@@ -3960,9 +4009,10 @@ function renderShots(){
     :`<button type="button" class="slot${i===n?' next':''}" data-shoot="${i}">${CAM_ICON}<b>${esc(s.t)}</b><small>${esc(s.h)}</small></button>`).join('');
   $('#shCount').textContent=`${n} of ${SHOT_MAX}`;
   $('#shTip').textContent=n>=SHOT_MAX?'All three angles. Claude combines them for portion sizes.'
+    :n===0?'Start with the whole plate from above, with a fork in the frame.'
     :n===1?'A side shot shows how high the food is piled, which is where most portion errors come from. Keep a fork in the frame.'
     :'One more angle helps with anything hidden behind something else.';
-  $('#shSend').textContent=n>1?`Log it · ${n} photos`:'Log it';
+  $('#shSend').textContent=n>1?`Log it · ${n} photos`:'Log it';$('#shSend').disabled=!n;
 }
 function openShots(){renderShots();$('#shots').hidden=false}
 function clearShots(){for(const s of shots)URL.revokeObjectURL(s.url);shots=[]}
@@ -3990,6 +4040,73 @@ $('#shCancel').addEventListener('click',()=>{clearShots();$('#shots').hidden=tru
 $('#shots').addEventListener('click',e=>{if(e.target.id==='shots'){clearShots();$('#shots').hidden=true}});
 $('#file').addEventListener('change',onPhoto);
 $('#lib').addEventListener('change',onPhoto);
+
+/* ---------- live camera: up to three shots in a row, barcodes read straight from the video ---------- */
+// If the page isn't allowed a live camera (some views block it), it falls back to the photo tray and the phone's camera.
+const CAM_STEPS=[{t:'From above',s:'Whole plate · fork in the frame'},{t:'From the side',s:'Low, at plate height'},{t:'Any angle',s:'Another side or close-up'}];
+const cam={stream:null,shots:[],timer:null,hit:false,det:null,zr:null,cv:null};
+function camRender(){
+  const n=cam.shots.length,st=CAM_STEPS[Math.min(n,2)];
+  $('#camStep').textContent=st.t;$('#camSub').textContent=st.s;$('#camN').textContent=n?`${n} / ${SHOT_MAX}`:'';
+  $('#camFrameLab').textContent=n?'Same plate, new angle':'Plate, label or barcode';
+  $('#camThumbs').innerHTML=cam.shots.map((s,i)=>`<button type="button" data-crm="${i}" aria-label="Remove photo ${i+1}"><img src="${s.url}" alt=""></button>`).join('');
+  const d=$('#camDone');d.hidden=!n;d.textContent=n>1?`Log ${n}`:'Log it';
+}
+function camStop(){clearInterval(cam.timer);cam.timer=null;if(cam.stream)for(const t of cam.stream.getTracks())t.stop();cam.stream=null;$('#camVid').srcObject=null}
+function camClose(){camStop();for(const s of cam.shots)URL.revokeObjectURL(s.url);cam.shots=[];$('#camUI').hidden=true;$('#camFrame').classList.remove('hit')}
+async function openCamera(){
+  // No live camera here before (or none at all): the phone's own camera, opened inside this same tap.
+  if(LS.get('camLive',null)===false||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){$('#file').click();return}
+  cam.shots=[];cam.hit=false;camRender();$('#camUI').hidden=false;
+  try{
+    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+    if($('#camUI').hidden){camStop();return}   // closed while it was starting
+    const v=$('#camVid');v.srcObject=cam.stream;await v.play().catch(()=>{});
+    LS.set('camLive',true);camScan();
+  }catch(e){
+    // Blocked or denied: remember it, and use the tray (its first tile opens the phone's camera).
+    camClose();LS.set('camLive',false);clearShots();openShots();
+  }
+}
+// One frame of the video as a JPEG (full resolution; fitPhoto shrinks it later).
+async function camGrab(){
+  const v=$('#camVid');const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);return await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+}
+// Every ~third of a second, look for a barcode or QR code in the middle of the frame.
+async function camScan(){
+  if('BarcodeDetector' in window){try{cam.det=new BarcodeDetector()}catch(e){cam.det=null}}
+  if(!cam.det){const Z=await loadZXing();if(Z)try{cam.zr=new Z.MultiFormatReader();cam.Z=Z}catch(e){cam.zr=null}}
+  if(!cam.det&&!cam.zr)return;
+  let busy=false;
+  cam.timer=setInterval(async()=>{
+    const v=$('#camVid');if(busy||cam.hit||cam.shots.length||!v.videoWidth)return;busy=true;
+    try{
+      let code=null;
+      if(cam.det){const f=await cam.det.detect(v);if(f&&f.length)code={text:f[0].rawValue,format:f[0].format}}
+      else{
+        const s=Math.min(v.videoWidth,v.videoHeight)*.8,sc=Math.min(1,640/s);const c=cam.cv||(cam.cv=document.createElement('canvas'));
+        c.width=c.height=Math.round(s*sc);c.getContext('2d',{willReadFrequently:true}).drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,c.width,c.height);
+        const Z=cam.Z;try{const r=cam.zr.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c))));
+          if(r)code={text:r.getText(),format:String(Z.BarcodeFormat[r.getBarcodeFormat()]||'')}}catch(_){}
+      }
+      if(code&&!cam.hit&&!cam.shots.length){cam.hit=true;$('#camFrame').classList.add('hit');if(navigator.vibrate)try{navigator.vibrate(18)}catch(_){}
+        const b=await camGrab();setTimeout(()=>camFinish([b],code),420)}
+    }catch(e){}
+    busy=false;
+  },320);
+}
+function camFinish(blobs,code){camClose();state.photos=blobs;state.code=code||null;$('#form').requestSubmit()}
+$('#camShut').addEventListener('click',async()=>{
+  if(!cam.stream||cam.hit||cam.shots.length>=SHOT_MAX)return;
+  const fl=$('#camFlash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
+  const b=await camGrab();if(!b)return;cam.shots.push({b,url:URL.createObjectURL(b)});camRender();
+  if(cam.shots.length>=SHOT_MAX)setTimeout(()=>camFinish(cam.shots.map(s=>s.b)),250);   // third angle: send right away
+});
+$('#camDone').addEventListener('click',()=>{if(cam.shots.length)camFinish(cam.shots.map(s=>s.b))});
+$('#camX').addEventListener('click',camClose);
+$('#camThumbs').addEventListener('click',e=>{const b=e.target.closest('[data-crm]');if(!b)return;const [s]=cam.shots.splice(+b.dataset.crm,1);if(s)URL.revokeObjectURL(s.url);camRender()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('#camUI').hidden)camClose()});
 // Small secondary option: pick an existing photo instead of opening the camera.
 /* ---------- the + menu: take a photo, upload one, add manually, quick add ---------- */
 function setAddMenu(open){const m=$('#addMenu');m.hidden=!open;$('#libBtn').setAttribute('aria-expanded',String(open));$('#libBtn').classList.toggle('on',open)}
