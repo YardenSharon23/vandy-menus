@@ -2603,7 +2603,11 @@ const ICONS={
   Drink:'<path d="M6.5 8h11l-1.3 12.2a1 1 0 0 1-1 .8H8.8a1 1 0 0 1-1-.8z"/><path d="M13 8l1.6-5H18"/><path d="M7 12.5h10"/>'};
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.Snack}</svg>`;
 // Older entries stored a longer title in `meal` ("Lunch at Rand"); pull the short name out of it.
-function entryName(e){return mealAt(e.t)}
+// An entry keeps the meal it was logged as (so "a bite of a donut" at 7 pm stays a Snack); old entries without one go by the clock.
+function entryName(e){return e&&NAMES.includes(e.name)?e.name:mealAt(e&&e.t)}
+// Safety net for the meal name: a tiny amount isn't a meal unless they said which meal it was.
+const MEAL_WORD=/\b(breakfast|brunch|lunch|dinner|supper)\b/i;
+function fitName(name,k,text){return name!=='Snack'&&(+k||0)<150&&!MEAL_WORD.test(text||'')?'Snack':name}
 // Numbers glide to their new value instead of jumping (skipped when the viewer prefers reduced motion).
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function countTo(el,target){
@@ -2759,7 +2763,7 @@ function openReview({mode,entry,meal,replaceId,ctx}){
   const src=mode==='edit'?entry:meal;
   $('#rvNoteRow').hidden=!ctx;$('#rvNote').value='';
   state.draft={mode,id:mode==='edit'?entry.id:null,replaceId:replaceId||null,ctx:ctx||null,
-    name:entryName(src),hall:src.hall||'',t:mode==='edit'?entry.t:null,
+    name:mode==='new'&&ctx&&NAMES.includes(src.name)?src.name:entryName(src),byClaude:mode==='new'&&!!ctx&&NAMES.includes(src.name),hall:src.hall||'',t:mode==='edit'?entry.t:null,
     items:src.items.map(i=>({...i})),tot:{...src.tot},manual:!!(mode==='edit'&&entry.manual),q:mode==='new'&&ctx?src.q||null:null};
   renderAsk();
   // the meal (named by the clock) is the title; where and when sit quietly beside it
@@ -2853,7 +2857,9 @@ $('#reviewForm').addEventListener('submit',async e=>{
   // manual add: the typed name becomes the entry's one food, carrying the totals you typed
   const typed=!$('#rvName').hidden&&$('#rvName').value.trim();
   if(typed&&!D.items.length)D.items=[{n:typed.slice(0,80),v:'1 serving',gr:null,sv:1,k:tot.k,p:tot.p,c:tot.c,f:tot.f}];
-  const entry={id:D.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:D.t||new Date().toISOString(),name:mealAt(D.t),hall:D.hall,items:D.items,tot,manual:!!D.manual};
+  // the meal: Claude's pick when it chose one, else the clock, with tiny amounts (a bite, a coffee) counted as a snack
+  const name=D.mode==='edit'?D.name:D.byClaude&&NAMES.includes(D.name)?D.name:fitName(mealAt(D.t),tot.k,'');
+  const entry={id:D.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:D.t||new Date().toISOString(),name,hall:D.hall,items:D.items,tot,manual:!!D.manual};
   const replace=D.mode==='edit'?D.id:D.replaceId;
   // No double counting: if you logged something on its own (a latte) and then log a meal that already includes it,
   // the earlier standalone entry is folded into this one. Only entries from the last 90 min whose foods all appear here.
@@ -4179,7 +4185,7 @@ $('#scanFile').addEventListener('change',async e=>{
   if(item){
     hideNote();
     const T=itemsTot([item]);
-    openReview({mode:'new',meal:{name:timeName(),hall:'',items:[item],tot:{k:Math.round(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)}},
+    openReview({mode:'new',meal:{name:fitName(timeName(),T.k,''),hall:'',items:[item],tot:{k:Math.round(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)}},
       ctx:{text:`Scanned product: ${item.n} (barcode ${code.text}).`,photos:[f],code,hallId:0}});
     return;
   }
@@ -4532,7 +4538,12 @@ How to estimate:
 - If their message corrects or adds to the food in your previous reply ("actually two bags", "I also had a Coke with that"), return the full updated meal with "replaces_last": true.
 - If they only ask a question or chat, answer it and set meal to null.
 - Whenever you return a meal, ALSO ask one clarifying question in "question": the single thing you can't see or aren't sure of that would change the numbers most. Usually that's hidden fat (oil, butter, dressing, sauce, mayo, cheese underneath), what a drink is (regular or diet, milk type), what an ambiguous food is, a layer you can't see (a bowl's base), or whether they ate all of it. Give 2–4 short answers to tap ("None", "Light", "Heavy"), each a few words, most likely first. Still give your best estimate now. Don't ask about anything the student already told you or answered.
-- name is one of Breakfast, Lunch, Dinner, Snack. Use the time of day for full meals; small items between meals are Snack. Drinks are never their own entry type: a drink goes under the meal of the time of day (or Snack if it's between meals).
+- name is one of Breakfast, Lunch, Dinner, Snack. Decide by WHAT and HOW MUCH they ate first, the clock second:
+  - If they name the meal ("for dinner", "my lunch"), use it.
+  - Snack, at ANY time of day: a bite, a taste or a few bites of anything; one small item on its own (a donut, cookie, pastry, candy, chips, a bar, a piece of fruit, yogurt, a handful of nuts, a scoop of ice cream, a dessert by itself); a drink on its own; anything around 300 kcal or less that isn't a plated meal. "A bite of a donut" at 7 pm is a Snack, not Dinner.
+  - Breakfast, Lunch or Dinner only for a real meal: a plate with a main (and usually sides), a sandwich, wrap, bowl, pizza slices, a full breakfast, or about 350 kcal or more of meal food. Then pick the meal by the time: Breakfast before about 10:30, Lunch about 10:30–3:30, Dinner from about 4:30. Between those, a real meal goes to the nearer one.
+  - Use what they've already logged today (listed at the start of their message): a second, smaller round of food after they've logged that meal is a Snack; dessert or a drink right after a meal (within about 30 minutes) joins that meal.
+  - Late at night (after about 9:30 pm) food is a Snack unless it's clearly a full meal or they say it's dinner.
 Reply with only JSON:
 {"reply":"one short, friendly sentence","meal":{"name":"Dinner","items":[{"menu_id":"i12","label":"Grilled Chicken Breast","grams":170,"servings":1.5},{"menu_id":"i30","label":"Roasted Brussels Sprouts","grams":85,"servings":1},{"menu_id":"i41","label":"French Fries","grams":60,"servings":0.75},{"menu_id":null,"label":"Ranch dip, small cup","grams":30,"servings":1,"calories":110,"protein_g":0.5,"carbs_g":2,"fat_g":11}],"replaces_last":false},"question":{"text":"Was there butter or oil on the Brussels sprouts?","options":["Lightly oiled","Buttery","None"]}}
 meal may be null (then question is null). Labels are short food names. Before answering, check that every food visible in the photo appears in items, including every side.`;
@@ -4541,7 +4552,10 @@ meal may be null (then question is null). Labels are short food names. Before an
 async function ask(ctx,{history=true,signal}={}){
   const items=menuForLog(await menuFor(ctx.hallId),ctx.text);
   const t=dayTot();
-  const stamp=`[${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · so far today ${Math.round(t.k)} kcal, ${Math.round(t.p)} g protein] `;
+  // what's already logged today (meal, time, size), so a second small round after dinner reads as a snack
+  const tm=d=>new Date(d).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  const done=entries().slice().sort((a,b)=>new Date(a.t)-new Date(b.t)).slice(-6).map(e=>`${entryName(e)} ${tm(e.t)} (${Math.round((e.tot&&e.tot.k)||0)} kcal)`).join(', ');
+  const stamp=`[${tm(Date.now())} · so far today ${Math.round(t.k)} kcal, ${Math.round(t.p)} g protein${done?` · logged: ${done}`:''}] `;
   const np=(ctx.photos||[]).length;
   const userTurn=stamp+(np>1?`[${np} photos of the same plate from different angles: 1 from above, 2 from the side${np>2?', 3 another angle':''}] `:np?'[Photo attached] ':'')+(ctx.code?`[The page decoded a ${ctx.code.format||'code'} in the photo: "${ctx.code.text}"] `:'')+(ctx.text||'Photo only. Log what is in it.');
   const turns=[{role:'user',content:instructions(ctx.hallId,items)},...(history?state.turns.slice(-6):[]),{role:'user',content:userTurn}];
@@ -4562,7 +4576,7 @@ async function ask(ctx,{history=true,signal}={}){
       return {n:String(it.label||'Food'),v:'estimate',eg:seen,sv:1,k:r1(it.calories),p:r1(it.protein_g),c:r1(it.carbs_g),f:r1(it.fat_g)};
     });
     const T=itemsTot(its);
-    meal={name:NAMES.includes(res.meal.name)?res.meal.name:timeName(),hall:ctx.hallId?hallName(ctx.hallId):'',items:its,tot:{k:Math.round(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)}};
+    meal={name:fitName(NAMES.includes(res.meal.name)?res.meal.name:timeName(),T.k,ctx.text),hall:ctx.hallId?hallName(ctx.hallId):'',items:its,tot:{k:Math.round(T.k),p:r1(T.p),c:r1(T.c),f:r1(T.f)}};
     // Claude's one clarifying question, with a few tappable answers
     const q=res.question;
     if(q&&typeof q.text==='string'&&q.text.trim()){
@@ -4622,6 +4636,7 @@ async function reestimate(extra,{btn,onFail}={}){
     const {reply,meal,userTurn}=await ask(ctx,{history:false});
     if(state.draft!==D)return false;
     if(meal){D.items=meal.items.map(i=>({...i}));D.manual=false;D.ctx=ctx;D.q=meal.q||null;
+      if(D.mode==='new'&&NAMES.includes(meal.name)){D.name=meal.name;D.byClaude=true;$('#rvTitle').textContent=meal.name}
       if(!D.hall&&meal.hall)D.hall=meal.hall;renderReview(true);renderAsk();
       state.turns.splice(-2,2);remember(userTurn,reply,meal);ok=true}
     else note(reply);
