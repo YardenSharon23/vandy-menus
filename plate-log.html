@@ -1727,7 +1727,7 @@ header.appbar .iconbtn svg{width:18px;height:18px}
 .macros .p .ptick{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #0d111b;transition:left 1s var(--ease)}
 .macros .p .ptick[hidden]{display:none}
 /* the context line: same quiet spot as the date, sentence case, a small blue dot in front */
-#pToday .top .quip{display:block;max-width:calc(100% - 156px);text-align:center;font-size:.76rem;font-weight:650;letter-spacing:.01em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pToday .top .quip{display:block;max-width:calc(100% - 190px);text-align:center;font-size:.76rem;font-weight:650;letter-spacing:.01em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pToday .top .quip::before{content:"";display:inline-block;vertical-align:2px;margin-right:7px;width:5px;height:5px;border-radius:50%;background:var(--blue-2);box-shadow:0 0 6px rgba(95,160,255,.6)}
 #pToday .top .quip[hidden],#pToday .top>div[hidden]{display:none}
 #pToday .top .quip.in{animation:mswap .45s var(--spring) both}
@@ -1873,12 +1873,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
 #pToday .gauge .ktap:active{transform:scale(.96)}
 #pToday .gauge .ktap:focus-visible{outline:2px solid var(--blue-2);outline-offset:2px}
 #pToday .gauge .ktap.swap .kcal,#pToday .gauge .ktap.swap .of{animation:kSwap .34s var(--spring) both}
-#pToday .gauge .ktap.swap .of{animation-delay:.03s}
-/* the hint that it switches: a tiny up/down arrow pair after the label, quieter than the text; it turns over on each tap */
-#pToday .gauge .ktap .of{display:inline-flex;align-items:center;gap:5px}
-#pToday .gauge .ktap .kswap{width:10px;height:10px;flex:none;color:var(--faint);opacity:.9;transition:transform .4s var(--spring)}
-#pToday .gauge .ktap.flipped .kswap{transform:rotate(180deg)}
-@keyframes kSwap{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+#pToday .gauge .ktap.swap .of{animation-delay:.03s}@keyframes kSwap{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#pToday .gauge .ktap.swap .kcal,#pToday .gauge .ktap.swap .of{animation:kFade .2s ease both}}
 @keyframes kFade{from{opacity:0}to{opacity:1}}
 
@@ -2041,7 +2036,7 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
       <div class="center">
         <button type="button" class="ktap" id="kcalTap" aria-label="Calories. Tap to switch between eaten and left.">
           <div class="kcal" id="kcal">0</div>
-          <div class="of"><span id="kcalOf">calories eaten</span><svg class="kswap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M20.5 16.5 17 20l-3.5-3.5"/></svg></div>
+          <div class="of" id="kcalOf">calories eaten</div>
         </button>
       </div>
     </div>
@@ -2556,7 +2551,11 @@ function renderQuip(){renderStreak();const q=quipLine(),el=$('#quip');if(!el)ret
   if(el.dataset.q!==q){el.dataset.q=q;el.textContent=q;el.classList.remove('in');void el.offsetWidth;if(q)el.classList.add('in')}
   // the date fades back in the same way when it takes over the spot
   const dt=$('#pToday .top>div');if(dt.hidden&&!q){dt.hidden=false;dt.classList.remove('in');void dt.offsetWidth;dt.classList.add('in')}else dt.hidden=!!q;
-  el.hidden=!q}
+  el.hidden=!q;fitQuip()}
+// A long line steps down a size or two (instead of crowding the streak and beer pills); only past that does it trim.
+function fitQuip(){const el=$('#quip');if(!el||el.hidden)return;
+  for(const fs of ['','.7rem','.65rem']){el.style.fontSize=fs;if(el.scrollWidth<=el.clientWidth+1)break}}
+addEventListener('resize',()=>fitQuip());
 // Tap the line (or the date) to choose what it shows
 function setQuipMenu(open){const m=$('#quipMenu');if(!m)return;
   if(open){const cur=LS.get('quipMode','auto');
@@ -2682,10 +2681,10 @@ function flipKcal(){
   const v=kcalView(),el=$('#kcal'),c=$('#kcalTap');
   cancelAnimationFrame(el._raf);el.dataset.v=Math.round(v.n);el.textContent=String(Math.round(v.n));$('#kcalOf').textContent=v.lab;
   c.setAttribute('aria-label',`${Math.round(v.n)} calories ${kMode==='left'?'left':'eaten'}. Tap to show calories ${kMode==='left'?'eaten':'left'}.`);
-  c.classList.toggle('flipped',kMode==='left');c.classList.remove('swap');void c.offsetWidth;c.classList.add('swap');
+  c.classList.remove('swap');void c.offsetWidth;c.classList.add('swap');
   if(navigator.vibrate)try{navigator.vibrate(8)}catch(_){}
 }
-$('#kcalTap').addEventListener('click',flipKcal);$('#kcalTap').classList.toggle('flipped',kMode==='left');
+$('#kcalTap').addEventListener('click',flipKcal);
 function renderToday(){queueMicrotask(renderQuip);
   // nothing logged and no beer planned → the gauge shows as a clean plate; the first log opens it into the rings
   {const g=document.querySelector('#pToday .gauge');if(g){const e=!entries().length&&!planBeer(),was=g.classList.contains('empty');
