@@ -1864,9 +1864,19 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
 .macros .p .ptick{box-shadow:none}   /* no dark outline on the goal tick */
 
 /* ===== Fork tip in "Where are you eating?" (photos only) ===== */
-.forktip{display:flex;align-items:center;justify-content:center;gap:5px;margin:-10px 0 -6px;font-size:.7rem;color:var(--faint)}
-.forktip svg{width:11px;height:11px;flex:none}
+.whints{display:flex;flex-direction:column;gap:3px}
 .forktip[hidden]{display:none}
+
+/* ===== The big calorie number: tap to switch eaten ↔ left ===== */
+#pToday .gauge .ktap{all:unset;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;padding:4px 14px 2px;border-radius:16px;
+  -webkit-tap-highlight-color:transparent;transition:transform .12s ease}
+#pToday .gauge .ktap:active{transform:scale(.96)}
+#pToday .gauge .ktap:focus-visible{outline:2px solid var(--blue-2);outline-offset:2px}
+#pToday .gauge .ktap.swap .kcal,#pToday .gauge .ktap.swap .of{animation:kSwap .34s var(--spring) both}
+#pToday .gauge .ktap.swap .of{animation-delay:.03s}
+@keyframes kSwap{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#pToday .gauge .ktap.swap .kcal,#pToday .gauge .ktap.swap .of{animation:kFade .2s ease both}}
+@keyframes kFade{from{opacity:0}to{opacity:1}}
 
 /* ===== Live camera: full-bleed video, a scan frame that turns green on a code, a big shutter ===== */
 .camui{position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:space-between;
@@ -2025,8 +2035,10 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
         </g>
       </svg>
       <div class="center">
-        <div class="kcal" id="kcal">0</div>
-        <div class="of" id="kcalOf">calories</div>
+        <button type="button" class="ktap" id="kcalTap" aria-label="Calories. Tap to switch between eaten and left.">
+          <div class="kcal" id="kcal">0</div>
+          <div class="of" id="kcalOf">calories eaten</div>
+        </button>
       </div>
     </div>
     <!-- protein, carbs and fat read the same way: name, amount of goal, a bar. Protein's pace is the one extra word. -->
@@ -2192,8 +2204,10 @@ header.appbar .tabs button,header.appbar .tabs button[aria-selected="true"]{padd
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="whereTitle">
     <div class="whead"><h2 id="whereTitle">Where are you eating?</h2><button type="button" class="hmore" id="hallMore" hidden></button></div>
     <div class="halls" id="halls" role="group" aria-label="Dining halls. Press and hold to reorder."></div>
-    <div class="fine" id="reorderHint">Press and hold to reorder.</div>
-    <div class="forktip" id="forkTip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v6a3 3 0 0 0 6 0V3M11 3v6M11 12v9"/></svg>A fork in the photo helps with portion size</div>
+    <div class="whints">
+      <div class="fine" id="reorderHint">Press and hold to reorder.</div>
+      <div class="fine forktip" id="forkTip" hidden>Tip: a fork beside your plate helps Claude judge portions.</div>
+    </div>
     <button type="button" class="btn ghost" id="whereCancel">Cancel</button>
   </div>
 </div>
@@ -2649,6 +2663,25 @@ function renderPace(t,G,calPct,proPct){
   const bt=$('#proTick');if(bt){bt.style.left=(Math.min(1,calPct)*100).toFixed(1)+'%';bt.hidden=noTick}
   tick.setAttribute('opacity',noTick?'0':'1');
 }
+// The big calorie number shows either what you've eaten or what's left (tap it to switch; remembered on this device).
+// Planned beer counts as eaten. Past the target, "left" becomes how far over you are.
+let kMode=LS.get('kMode','eaten')==='left'?'left':'eaten';
+function kcalView(){
+  const G=goals(),all=dayTot().k+beerK(),goal=Math.round(G.k||0),over=Math.round(all-goal);
+  if(!goal)return {n:all,lab:'calories eaten'};
+  if(kMode==='left')return over>0?{n:over,lab:`over your ${goal}`}:{n:Math.max(0,-over),lab:`left of ${goal}`};
+  return {n:all,lab:over>0?`eaten · ${over} over`:`eaten of ${goal}`};
+}
+function flipKcal(){
+  if(!goals().k)return;
+  kMode=kMode==='left'?'eaten':'left';LS.set('kMode',kMode);
+  const v=kcalView(),el=$('#kcal'),c=$('#kcalTap');
+  cancelAnimationFrame(el._raf);el.dataset.v=Math.round(v.n);el.textContent=String(Math.round(v.n));$('#kcalOf').textContent=v.lab;
+  c.setAttribute('aria-label',`${Math.round(v.n)} calories ${kMode==='left'?'left':'eaten'}. Tap to show calories ${kMode==='left'?'eaten':'left'}.`);
+  c.classList.remove('swap');void c.offsetWidth;c.classList.add('swap');
+  if(navigator.vibrate)try{navigator.vibrate(8)}catch(_){}
+}
+$('#kcalTap').addEventListener('click',flipKcal);
 function renderToday(){queueMicrotask(renderQuip);
   // nothing logged and no beer planned → the gauge shows as a clean plate; the first log opens it into the rings
   {const g=document.querySelector('#pToday .gauge');if(g){const e=!entries().length&&!planBeer(),was=g.classList.contains('empty');
@@ -2669,11 +2702,10 @@ function renderToday(){queueMicrotask(renderQuip);
     st.forEach((s,i)=>s.setAttribute('stop-color',cols[i]||cols[2]));
     const sh=document.querySelector('#glow feDropShadow');if(sh)sh.setAttribute('flood-color',isOver?'#ff5a68':'#4d8cff');
     document.querySelector('#pToday .gauge').classList.toggle('over',isOver)}
-  countTo($('#kcal'),allK);
+  {const v=kcalView();countTo($('#kcal'),v.n);$('#kcalOf').textContent=v.lab;}
   // With beer planned, the target under the number is what's left for food (target − beer); the food arc and the
   // amber beer arc meet exactly when you've eaten that much.
   const bkT=beerK();
-  $('#kcalOf').textContent=!G.k?'calories':isOver?`${over} calories over`:`of ${Math.round(G.k)} calories`;
   countTo($('#proNum'),t.p);$('#proOf').textContent=G.p?`/ ${fmt(G.p)}`:'';
   const pp=G.p>0?Math.min(100,t.p/G.p*100):0;
   $('#proBar').style.width=(t.p>0?Math.max(pp,3):0)+'%';   // a sliver shows as soon as any protein is logged
